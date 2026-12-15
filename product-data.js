@@ -8,8 +8,8 @@
     tags:['Protein Rich','Calcium','Healthy Fats'],
     price:349, img:'assets/img/4eedbdb76e.webp', imgClass:'item-img-2'},
   {id:3, name:'Daily Millet Mix', meta:'8+ Months Â· 200g',
-    desc:'Bajra, beetroot, oats & sesame. Excellent source of iron and folate.',
-    tags:['Iron Rich','Folate','Bajra & Beetroot'],
+    desc:'Bajra, beetroot, oats & sesame. Protein, zinc and healthy fats.',
+    tags:['Protein + Zinc','Healthy Fats','Bajra & Beetroot'],
     price:349, img:'assets/img/2bcbf68e04.webp', imgClass:'item-img-3'},
 ];
 
