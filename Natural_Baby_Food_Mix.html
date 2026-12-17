@@ -102,6 +102,10 @@
   .nutri-table td:nth-child(2){text-align:right;font-weight:500;color:var(--sage-dark);}
   .nutri-table td:nth-child(3){text-align:right;color:var(--sage);font-size:.84rem;font-weight:500;width:90px;}
   .nutri-foot{padding:16px 28px;font-size:.74rem;color:var(--olive);background:var(--cream);}
+  .nutri-table th{text-align:left;padding:10px 28px;background:var(--light-sage);color:var(--sage-dark);font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;font-weight:600;}
+  .nutri-table tr.nutri-sub td{padding-top:8px;padding-bottom:8px;font-size:.84rem;color:var(--sub-txt);font-weight:400;}
+  .nutri-table tr.nutri-sub td:first-child{padding-left:44px;}
+  @media(max-width:480px){.nutri-table td,.nutri-table th{padding-left:18px;padding-right:18px;}.nutri-table tr.nutri-sub td:first-child{padding-left:30px;}}
   .steps{padding:60px 0;}
   .steps-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:36px;}
   .step{text-align:center;}
@@ -360,15 +364,34 @@
     <div class="sec-eyebrow sec-c">Lab-tested &amp; transparent</div>
     <h2 class="sec-title" style="margin-bottom:36px;">Nutritional information</h2>
     <div class="nutri-card">
-      <div class="nutri-head"><h3>Per 20g serving</h3><span>Prepared as directed · % RDA for infants 6–12 months</span></div>
-      <table class="nutri-table"><tr><td>Energy</td><td>76 kcal</td><td>—</td></tr>
-<tr><td>Protein</td><td>2.4 g</td><td>—</td></tr>
-<tr><td>Carbohydrates</td><td>13.2 g</td><td>—</td></tr>
-<tr><td>Total Fat</td><td>0.5 g</td><td>—</td></tr>
-<tr><td>Iron</td><td>1.06 mg</td><td>96%</td></tr>
-<tr><td>Calcium</td><td>34 mg</td><td>44%</td></tr>
-<tr><td>Vitamin B1 (Thiamine)</td><td>0.072 mg</td><td>72%</td></tr></table>
-      <div class="nutri-foot">Values based on lab analysis. % RDA per ICMR-NIN 2020. Vitamin B12 not present — ensure via breast milk, dairy, or paediatrician-recommended supplement.</div>
+      <div class="nutri-head"><h3>Per 100 g</h3></div>
+      <table class="nutri-table">
+<tr><th colspan="2" scope="colgroup">Macronutrients</th></tr>
+<tr><td>Energy</td><td>383 kcal</td></tr>
+<tr><td>Protein</td><td>15.7 g</td></tr>
+<tr><td>Carbohydrate</td><td>76.2 g</td></tr>
+<tr class="nutri-sub"><td>Total Sugars</td><td>9.48 g</td></tr>
+<tr class="nutri-sub"><td>Added Sugars</td><td>0 g</td></tr>
+<tr><td>Total Fat</td><td>1.66 g</td></tr>
+<tr class="nutri-sub"><td>Saturated Fat</td><td>0.45 g</td></tr>
+<tr class="nutri-sub"><td>Monounsaturated Fat (MUFA)</td><td>0.44 g</td></tr>
+<tr class="nutri-sub"><td>Polyunsaturated Fat (PUFA)</td><td>0.77 g</td></tr>
+<tr><th colspan="2" scope="colgroup">Minerals</th></tr>
+<tr><td>Sodium</td><td>41.5 mg</td></tr>
+<tr><td>Calcium</td><td>154 mg</td></tr>
+<tr><td>Iron</td><td>4.29 mg</td></tr>
+<tr><td>Magnesium</td><td>110 mg</td></tr>
+<tr><td>Zinc</td><td>1.87 mg</td></tr>
+<tr><th colspan="2" scope="colgroup">Vitamins</th></tr>
+<tr><td>Vitamin A (as beta-carotene)</td><td>148 µg</td></tr>
+<tr><td>Vitamin B1 (Thiamine)</td><td>0.052 mg</td></tr>
+<tr><td>Vitamin B2 (Riboflavin)</td><td>0.016 mg</td></tr>
+<tr><td>Vitamin B3 (Niacin)</td><td>1.683 mg</td></tr>
+<tr><td>Vitamin B5 (Pantothenic acid)</td><td>0.544 mg</td></tr>
+<tr><td>Vitamin B6</td><td>0.052 mg</td></tr>
+<tr><td>Vitamin B7 (Biotin)</td><td>4 µg</td></tr>
+</table>
+      <div class="nutri-foot">Values are based on laboratory analysis of the finished product. Contains natural sugars sourced from whole fruits, vegetables, pulses &amp; lentils. Vitamin B12 not present — ensure via breast milk, dairy, or paediatrician-recommended supplement.</div>
     </div>
   </div>
 </section>
