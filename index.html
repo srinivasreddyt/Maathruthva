@@ -292,6 +292,7 @@
 .price-was{color:#9a9a8a;font-size:.62em;font-weight:400;margin-left:8px;text-decoration:line-through;font-family:'Jost',sans-serif;white-space:nowrap;}
 </style>
 <script src="product-catalog.js"></script>
+<script src="storefront.js"></script>
 
 <script>
   (function() {
@@ -817,5 +818,35 @@ function _applyProdNames(){
 }
 if(window.PRODUCT_CATALOG) _applyProdNames();
 else document.addEventListener('productCatalogReady', _applyProdNames);
-</script></body>
+</script><script>
+// A category that has at least one visible product (added in the admin panel) stops saying "Coming soon" and links to its page.
+(function(){
+  var CARD = {snacks:'cat-snacks', skincare:'cat-skin', clothes:'cat-clothes', toys:'cat-toys', gifting:'cat-gift'};
+  function activate(){
+    if(!window.MTR) return;
+    MTR.CATEGORIES.forEach(function(c){
+      if(c.slug === 'food' || !CARD[c.slug] || !MTR.productsIn(c.slug).length) return;
+      var card = document.querySelector('.cat-card.' + CARD[c.slug]);
+      if(card && card.classList.contains('is-soon')){
+        card.classList.remove('is-soon');
+        var b = card.querySelector('.cat-badge'); if(b){ b.textContent = 'Shop Now'; b.className = 'cat-badge badge-shop'; }
+        var l = card.querySelector('.cat-link'); if(l){ l.textContent = 'Explore ' + c.name + ' \u2192'; l.classList.remove('soon'); }
+        card.style.cursor = 'pointer'; card.setAttribute('role', 'link'); card.tabIndex = 0;
+        card.addEventListener('click', function(){ location.href = c.page; });
+        card.addEventListener('keydown', function(ev){ if(ev.key === 'Enter') location.href = c.page; });
+      }
+      document.querySelectorAll('.mob-cat-soon').forEach(function(sp){
+        if(sp.textContent.replace(/\s*Soon\s*$/, '').trim() === c.name){
+          var a = document.createElement('a'); a.href = c.page; a.textContent = c.name; a.setAttribute('onclick', 'closeMenu()'); sp.replaceWith(a);
+        }
+      });
+      document.querySelectorAll('footer a').forEach(function(a){
+        if(a.textContent.trim() === c.name + ' (soon)'){ a.textContent = c.name; a.setAttribute('href', c.page); }
+      });
+    });
+  }
+  if(window.PRODUCT_CATALOG) activate(); else document.addEventListener('productCatalogReady', activate);
+})();
+</script>
+</body>
 </html>

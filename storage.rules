@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Firebase Storage rules for product photos uploaded from admin-products.html.
+// Publish from Firebase console > Storage > Rules. If your Storage already has rules for other folders, ADD the
+// `match /product-images/{file}` block inside your existing `match /b/{bucket}/o` section instead of replacing everything.
+// Replace REPLACE_WITH_ADMIN_EMAIL with the admin Google account email, in LOWERCASE, in the console editor BEFORE publishing
+// (do not commit the real address; this file is served publicly).
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email.lower() in ['REPLACE_WITH_ADMIN_EMAIL']
+        && request.auth.token.firebase.sign_in_provider in ['password', 'google.com'];
+    }
+
+    // Product photos are shown on the public website, so anyone can read them; only the admin can add, replace or remove them.
+    match /product-images/{file} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -3,6 +3,7 @@
 //   window.PRODUCT_CATALOG_ALL -- all products including unavailable
 //   window.PRODUCT_ID_MAP      -- { "Natural Baby Food Mix": "FP01", ... }
 //   window.getProductId(name)  -- returns productId string or ''
+//   window.PRODUCT_CATALOG_FALLBACK -- true only when the live list could not be loaded and the built-in 3 are used
 
 (function () {
   const PROJECT_ID = 'maathruthva';
@@ -15,6 +16,8 @@
     if (v.integerValue !== undefined) return Number(v.integerValue);
     if (v.doubleValue  !== undefined) return Number(v.doubleValue);
     if (v.booleanValue !== undefined) return v.booleanValue;
+    // Lists (tags, features, images) are saved by the admin panel as arrays of text.
+    if (v.arrayValue   !== undefined) return (v.arrayValue.values || []).map(fsVal);
     return undefined;
   }
 
@@ -57,7 +60,7 @@
 
   // Fetch from Firestore REST API
   var url = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID +
-            '/databases/(default)/documents/Food_Products';
+            '/databases/(default)/documents/Food_Products?pageSize=300';  // default page size is 20
   fetch(url)
     .then(function (r) { return r.json(); })
     .then(function (data) {
@@ -67,6 +70,7 @@
     })
     .catch(function (e) {
       console.warn('Product catalog fetch failed, using fallback:', e);
+      window.PRODUCT_CATALOG_FALLBACK = true;
       applyData([
         { name: 'projects/maathruthva/databases/(default)/documents/Food_Products/FP01', fields: { productId: { stringValue: 'FP01' }, name: { stringValue: 'Natural Baby Food Mix' }, isAvailable: { integerValue: '1' }, isStockAvailable: { integerValue: '1' } } },
         { name: 'projects/maathruthva/databases/(default)/documents/Food_Products/FP02', fields: { productId: { stringValue: 'FP02' }, name: { stringValue: 'Growth Mix' },            isAvailable: { integerValue: '1' }, isStockAvailable: { integerValue: '1' } } },

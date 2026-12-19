@@ -409,6 +409,7 @@
 </style>
 <script>try{sessionStorage.removeItem("mtr_product_catalog");}catch(e){}</script>
 <script src="product-catalog.js?v=2"></script>
+<script src="storefront.js"></script>
 
 <script src="nav-loader.js" defer></script>
 </head>
@@ -944,6 +945,18 @@ async function subscribeNewsletter(ev){
   btn.disabled = false; btn.textContent = label;
   return false;
 }
+</script>
+<script>
+// Food products added from the admin panel appear after the three original cards.
+(function(){
+  function drawAdminProducts(){
+    var grid = document.querySelector('#products .product-grid');
+    if(!grid || !window.MTR) return;
+    MTR.renderInto(grid, MTR.productsIn('food'));
+    if(window.applyStockStatus) applyStockStatus();
+  }
+  if(window.PRODUCT_CATALOG) drawAdminProducts(); else document.addEventListener('productCatalogReady', drawAdminProducts);
+})();
 </script>
 </body>
 </html>

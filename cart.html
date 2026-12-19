@@ -266,6 +266,7 @@
   .item-oos{color:#b3261e;background:#fdecea;border-radius:8px;padding:6px 10px;font-size:.82rem;margin:6px 0;display:inline-block;}
 </style>
 <script src="product-catalog.js"></script>
+<script src="storefront.js"></script>
 <script src="nav-loader.js" defer></script>
 </head>
 <body>
@@ -565,6 +566,10 @@ const PRODUCTS = [
     price:349, img:'assets/img/1275fd808f.webp', imgClass:'item-img-3'},
 ];
 
+// Product numbers: FP01 -> 1, FP04 -> 4. The three original products are 1-3; products added from the admin panel continue the sequence.
+function pidToNum(pid){ var m = /^FP0*(\d+)$/.exec(String(pid||'')); return m ? parseInt(m[1], 10) : 0; }
+function escH(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
 // ── Cart state ──
 // ── Check for Buy it Now params ──
 const _params = new URLSearchParams(location.search);
@@ -583,7 +588,6 @@ if(_params.get('buynow')==='1'){
   // normalise items saved by product pages: {name,qty,price} → {id,qty}
   // productId (FP01/FP02/FP03) is the reliable key; name is a fallback covering
   // both current and historical product names (renamed since in Firebase).
-  var productIdToId = {'FP01':1,'FP02':2,'FP03':3};
   var nameToId = {
     'Natural Baby Food Mix':1, 'Natural Baby Starter Mix':1,
     'Growth Mix':2, 'Natural Baby Growth Mix':2,
@@ -591,7 +595,7 @@ if(_params.get('buynow')==='1'){
   };
   cart = cart.map(function(c){
     if(c.id) return c;
-    if(c.productId && productIdToId[c.productId]) return {id: productIdToId[c.productId], qty: c.qty||1};
+    if(pidToNum(c.productId)) return {id: pidToNum(c.productId), qty: c.qty||1};
     var base = (c.name||'').replace(/ \(.*\)/,'');
     return {id: nameToId[base]||0, qty: c.qty||1};
   }).filter(function(c){return c.id>0;});
@@ -635,13 +639,13 @@ function renderCart(){
     if(!p) return '';
     const displayName = productDisplayName(p);
     return `<div class="cart-item" id="item-${p.id}">
-      <div class="item-img ${p.imgClass}"><img src="${p.img}" alt="${displayName}"></div>
+      <div class="item-img ${p.imgClass}">${p.img?`<img src="${escH(p.img)}" alt="${escH(displayName)}">`:'<span style="font-size:2.4rem;display:block;text-align:center;line-height:96px;">🛍️</span>'}</div>
       <div class="item-details">
-        <div class="item-name">${displayName}</div>
-        <div class="item-meta">${p.meta}</div>
+        <div class="item-name">${escH(displayName)}</div>
+        <div class="item-meta">${escH(p.meta)}</div>
         ${isOutOfStock(p)?'<div class="item-oos">Out of stock. Please remove this item to continue.</div>':''}
-        <div class="item-desc">${p.desc}</div>
-        <div class="item-tags">${p.tags.map(t=>`<span class="item-tag">${t}</span>`).join('')}</div>
+        <div class="item-desc">${escH(p.desc)}</div>
+        <div class="item-tags">${p.tags.map(t=>`<span class="item-tag">${escH(t)}</span>`).join('')}</div>
         <div class="item-actions">
           <div class="qty-ctrl">
             <button class="qty-btn" onclick="changeQty(${p.id},-1)">−</button>
@@ -675,7 +679,7 @@ function saveCart(){
   if(!_u||!_u.uid)return;
   var fsItems=cart.map(function(c){
     var p=PRODUCTS.find(function(x){return x.id===c.id;});
-    return p?{name:p.name,qty:c.qty,price:p.price,sub:p.meta||''}:{id:c.id,qty:c.qty};
+    return p?{id:p.id,productId:p.productId,name:p.name,qty:c.qty,price:p.price,sub:p.meta||''}:{id:c.id,qty:c.qty};
   });
   if(window.saveCartToFirestore)window.saveCartToFirestore(fsItems);
   else window._cartPending=fsItems;
@@ -987,7 +991,8 @@ function setPaymentButtonsLoading(loading){
 async function initPayment(){
   const addr=addresses[selectedAddr];
   if(!addr){ showToast('Please select a delivery address'); return; }
-  const active=cart.filter(c=>c.qty>0);
+  const active=cart.filter(c=>c.qty>0 && PRODUCTS.some(x=>x.id===c.id));
+  if(!active.length){ showToast('Your cart is empty'); return; }
   const subtotal=active.reduce((s,c)=>{const p=PRODUCTS.find(x=>x.id===c.id);return s+(p?p.price*c.qty:0);},0);
   const shipping=subtotal>=999?0:60;
   const totalPaise=Math.round((subtotal-promoDiscount+shipping)*100);
@@ -1152,10 +1157,24 @@ renderCart();
 function applyLivePrices(){
   var cat = window.PRODUCT_CATALOG;
   if(!cat) return;
+  // Products added from the admin panel (FP04 and up) join the list here, keyed by their number.
+  Object.keys(cat).forEach(function(pid){
+    var n = pidToNum(pid), e = cat[pid];
+    if(n < 4 || PRODUCTS.some(function(p){ return p.id === n; }) || !(typeof e.price === 'number' && e.price > 0)) return;
+    var imgs = window.MTR ? MTR.imagesOf(e) : [];
+    PRODUCTS.push({id:n, productId:pid, name:e.name||pid, meta:[e.ageGroup,e.packSize].filter(function(x){return x;}).join(' · '), desc:e.shortDescription||'',
+      tags:(Array.isArray(e.tags)?e.tags:[]).slice(0,3), price:e.price, img:imgs[0]||'', imgClass:''});
+  });
   PRODUCTS.forEach(function(p){
     var entry = cat[p.productId];
     if(entry && typeof entry.price === 'number') p.price = entry.price;
   });
+  // Lines for products that are no longer sold (hidden or deleted) are dropped, but only when the live list really loaded.
+  if(!window.PRODUCT_CATALOG_FALLBACK){
+    var before = cart.length;
+    cart = cart.filter(function(c){ return PRODUCTS.some(function(p){ return p.id === c.id; }); });
+    if(cart.length < before) showToast('Some items are no longer available and were removed from your cart');
+  }
   renderCart();
 }
 if(window.PRODUCT_CATALOG) applyLivePrices();
@@ -1186,7 +1205,6 @@ else document.addEventListener('productCatalogReady', applyLivePrices);
       if(_snap.exists()){
         const fbItems = _snap.data().items || [];
         if(fbItems.length){
-          var _productIdToId = {'FP01':1,'FP02':2,'FP03':3};
           var _nameToId = {
             'Natural Baby Food Mix':1, 'Natural Baby Starter Mix':1,
             'Growth Mix':2, 'Natural Baby Growth Mix':2,
@@ -1194,7 +1212,7 @@ else document.addEventListener('productCatalogReady', applyLivePrices);
           };
           var _merged = fbItems.map(function(c){
             if(c.id) return c;
-            if(c.productId && _productIdToId[c.productId]) return {id:_productIdToId[c.productId],qty:c.qty||1};
+            if(pidToNum(c.productId)) return {id:pidToNum(c.productId),qty:c.qty||1};
             var base=(c.name||'').replace(/ \(.*\)/,'');
             return {id:_nameToId[base]||0,qty:c.qty||1};
           }).filter(function(c){return c.id>0;});

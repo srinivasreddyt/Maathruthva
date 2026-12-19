@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Products | Maathruthva</title>
+  <meta name="robots" content="noindex,nofollow">
+  <script>if (window.top !== window.self) { window.top.location = window.self.location; }</script>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Jost',sans-serif;background:#f5f0e8;color:#333;min-height:100vh;}
+    button{font-family:'Jost',sans-serif;}
+
+    /* ── Sign-in gate ── */
+    #login-gate{position:fixed;inset:0;background:#f5f0e8;display:flex;align-items:center;justify-content:center;z-index:999;}
+    .pin-box{background:#fff;border-radius:20px;padding:40px 36px;width:100%;max-width:380px;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.1);}
+    .pin-logo{font-family:'Cormorant Garamond',serif;font-size:28px;color:#b5451b;font-weight:600;margin-bottom:4px;}
+    .pin-sub{font-size:13px;color:#888;margin-bottom:28px;}
+    .pin-label{font-size:12px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;text-align:left;}
+    .pin-btn{width:100%;padding:13px;background:#b5451b;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:500;cursor:pointer;}
+    .pin-btn:hover{background:#9a3a17;}
+    .pin-error{color:#c0392b;font-size:13px;margin-top:10px;display:none;}
+
+    /* ── Header ── */
+    header{background:#fff;border-bottom:1px solid #e8dfd0;padding:0 28px;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+    .admin-brand{display:flex;align-items:center;gap:12px;}
+    .brand-logo{width:44px;height:44px;border-radius:50%;object-fit:contain;background:#FBF8F0;padding:2px;box-shadow:0 3px 10px -3px rgba(74,104,48,.45);flex-shrink:0;}
+    .brand-wordmark{height:34px;width:auto;max-width:160px;object-fit:contain;}
+    .admin-badge{font-size:11px;background:#fff3cd;color:#856404;padding:3px 10px;border-radius:20px;font-weight:500;border:1px solid #ffc107;}
+    .head-right{display:flex;align-items:center;gap:10px;}
+    .back-link{font-size:13px;color:#b5451b;text-decoration:none;border:1.5px solid #b5451b;border-radius:20px;padding:6px 14px;}
+    .back-link:hover{background:#b5451b;color:#fff;}
+    .logout-btn{background:none;border:1.5px solid #ccc;color:#666;padding:7px 16px;border-radius:20px;font-size:13px;cursor:pointer;}
+    .logout-btn:hover{border-color:#b5451b;color:#b5451b;}
+
+    .main{max-width:1100px;margin:0 auto;padding:28px 24px 60px;}
+    .page-title{font-family:'Cormorant Garamond',serif;font-size:30px;color:#3a2a1a;margin-bottom:4px;}
+    .page-sub{font-size:13px;color:#888;margin-bottom:22px;}
+
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+    .stat-card{background:#fff;border-radius:14px;padding:16px 20px;border:1px solid #ede6da;}
+    .stat-val{font-size:26px;font-weight:500;color:#3a2a1a;}
+    .stat-label{font-size:12px;color:#999;text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
+
+    .section-tabs{display:flex;gap:8px;margin-bottom:22px;}
+    .section-tab{padding:9px 20px;border:1.5px solid #e0d8cc;border-radius:22px;background:#fff;font-size:14px;color:#777;cursor:pointer;}
+    .section-tab.active{background:#b5451b;border-color:#b5451b;color:#fff;}
+
+    .controls{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+    .field-input,.field-select{padding:9px 14px;border:1.5px solid #e0d8cc;border-radius:10px;font-family:'Jost',sans-serif;font-size:14px;color:#333;background:#fff;outline:none;}
+    .field-input:focus,.field-select:focus{border-color:#b5451b;}
+    .search-input{width:260px;}
+    .btn-primary{background:#b5451b;color:#fff;border:none;padding:10px 22px;border-radius:22px;font-size:14px;font-weight:500;cursor:pointer;margin-left:auto;}
+    .btn-primary:hover{background:#9a3a17;}
+    .btn-primary:disabled{background:#ccc;cursor:not-allowed;}
+    .btn-ghost{background:#fff;border:1.5px solid #e0d8cc;color:#555;padding:8px 18px;border-radius:20px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block;}
+    .btn-ghost:hover{border-color:#b5451b;color:#b5451b;}
+    .btn-danger{background:#fff;border:1.5px solid #c0392b;color:#c0392b;padding:7px 16px;border-radius:20px;font-size:13px;cursor:pointer;}
+    .btn-danger:hover{background:#c0392b;color:#fff;}
+
+    /* ── Product rows ── */
+    .plist{display:flex;flex-direction:column;gap:12px;}
+    .prow{background:#fff;border:1px solid #ede6da;border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:64px 1fr 120px 110px 110px auto;gap:16px;align-items:center;}
+    .pthumb{width:64px;height:64px;border-radius:10px;background:#f4eee1;display:flex;align-items:center;justify-content:center;font-size:28px;overflow:hidden;}
+    .pthumb img{width:100%;height:100%;object-fit:contain;}
+    .pname{font-size:16px;font-weight:500;color:#3a2a1a;}
+    .pmeta{font-size:12px;color:#999;margin-top:2px;}
+    .chip{display:inline-block;font-size:11px;padding:2px 9px;border-radius:12px;background:#f0e6d3;color:#7a5a2a;margin-right:4px;}
+    .chip.builtin{background:#e3ecd6;color:#4a6830;}
+    .pprice{font-size:16px;font-weight:500;color:#3a2a1a;}
+    .pprice s{font-size:12px;color:#aaa;font-weight:400;margin-left:4px;}
+    .sw{display:flex;align-items:center;gap:8px;font-size:12px;color:#777;cursor:pointer;user-select:none;}
+    .sw input{display:none;}
+    .sw span{width:34px;height:20px;border-radius:12px;background:#d8d2c6;position:relative;transition:.2s;flex-shrink:0;}
+    .sw span::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
+    .sw input:checked + span{background:#6b8c4a;}
+    .sw input:checked + span::after{left:16px;}
+    .sw input:disabled + span{opacity:.5;}
+    .pact{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+
+    /* ── Categories ── */
+    .cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+    .cat-card{background:#fff;border:1px solid #ede6da;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;}
+    .cat-top{display:flex;align-items:center;gap:12px;}
+    .cat-icon{font-size:34px;line-height:1;}
+    .cat-name{font-size:18px;font-weight:500;color:#3a2a1a;}
+    .badge{font-size:11px;padding:3px 10px;border-radius:12px;font-weight:500;margin-left:auto;white-space:nowrap;}
+    .badge.live{background:#e3f1dc;color:#2e6b1b;}
+    .badge.soon{background:#fff3cd;color:#856404;}
+    .cat-blurb{font-size:13px;color:#888;line-height:1.5;min-height:38px;}
+    .cat-counts{font-size:13px;color:#555;}
+    .cat-actions{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;}
+
+    .empty-state{text-align:center;padding:60px 20px;color:#999;}
+    .empty-state h3{font-family:'Cormorant Garamond',serif;font-size:24px;color:#777;margin-bottom:6px;}
+    .spinner{width:34px;height:34px;border:3px solid #e8dfd0;border-top-color:#b5451b;border-radius:50%;animation:spin .8s linear infinite;margin:60px auto;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .error-box{background:#fdecea;color:#8a2a22;border-radius:12px;padding:16px 20px;font-size:14px;}
+
+    /* ── Add / edit form ── */
+    #pm-overlay{position:fixed;inset:0;background:rgba(40,30,20,.55);display:none;align-items:flex-start;justify-content:center;z-index:500;overflow-y:auto;padding:30px 16px;}
+    #pm-overlay.open{display:flex;}
+    .pm-box{background:#fff;border-radius:18px;width:100%;max-width:760px;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+    .pm-head{display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-bottom:1px solid #eee4d3;}
+    .pm-head h2{font-family:'Cormorant Garamond',serif;font-size:26px;color:#3a2a1a;}
+    .pm-x{background:none;border:none;font-size:28px;line-height:1;color:#999;cursor:pointer;}
+    .pm-body{padding:22px 26px;}
+    .pm-note{background:#eef3e0;color:#3a5018;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px;}
+    .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+    .fgrid .full{grid-column:1/-1;}
+    .fld label{display:block;font-size:12px;color:#777;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;font-weight:500;}
+    .fld .hint{font-size:12px;color:#aaa;margin-top:4px;text-transform:none;letter-spacing:0;}
+    .fld input[type=text],.fld input[type=number],.fld select,.fld textarea{width:100%;padding:10px 14px;border:1.5px solid #e0d8cc;border-radius:10px;font-family:'Jost',sans-serif;font-size:14px;color:#333;background:#fff;outline:none;}
+    .fld textarea{resize:vertical;min-height:70px;}
+    .fld input:focus,.fld select:focus,.fld textarea:focus{border-color:#b5451b;}
+    .fld input[readonly]{background:#f7f3ea;color:#888;}
+    .req{color:#c0392b;}
+    .toggles{display:flex;gap:28px;flex-wrap:wrap;padding-top:4px;}
+    .imgs{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;}
+    .img-item{width:96px;position:relative;}
+    .img-item .im{width:96px;height:96px;border-radius:10px;border:2px solid #e0d8cc;background:#f4eee1;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+    .img-item .im img{width:100%;height:100%;object-fit:contain;}
+    .img-item.main .im{border-color:#6b8c4a;}
+    .img-item .mainbadge{position:absolute;top:4px;left:4px;background:#6b8c4a;color:#fff;font-size:10px;padding:1px 7px;border-radius:8px;}
+    .img-item .row{display:flex;justify-content:space-between;margin-top:4px;}
+    .img-item .row button{background:none;border:none;font-size:11px;color:#b5451b;cursor:pointer;padding:0;}
+    .img-add{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+    .img-add input[type=text]{flex:1;min-width:200px;}
+    .pm-status{font-size:13px;margin-top:8px;color:#777;}
+    .pm-status.err{color:#c0392b;}
+    .pm-foot{display:flex;justify-content:flex-end;gap:12px;padding:16px 26px;border-top:1px solid #eee4d3;align-items:center;}
+    .pm-foot .pm-status{margin:0 auto 0 0;}
+    body.builtin-edit .extra{display:none;}
+    #toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(150%);background:#3a2a1a;color:#fff;padding:12px 24px;border-radius:26px;font-size:14px;z-index:900;transition:transform .3s;}
+    #toast.show{transform:translateX(-50%) translateY(0);}
+
+    @media(max-width:900px){
+      .prow{grid-template-columns:64px 1fr;}
+      .prow .pprice,.prow .sw,.prow .pact{grid-column:2;justify-content:flex-start;}
+      .cat-grid{grid-template-columns:1fr 1fr;}
+      .stats{grid-template-columns:1fr 1fr;}
+    }
+    @media(max-width:600px){
+      header{padding:0 14px;} .main{padding:20px 14px 50px;}
+      .cat-grid{grid-template-columns:1fr;}
+      .fgrid{grid-template-columns:1fr;}
+      .search-input{width:100%;} .btn-primary{margin-left:0;width:100%;}
+      .back-link{display:none;}
+    }
+  </style>
+  <script src="storefront.js"></script>
+</head>
+<body>
+
+<div id="login-gate">
+  <div class="pin-box">
+    <div class="pin-logo">Maathruthva</div>
+    <div class="pin-sub">Admin — Products</div>
+    <div class="pin-label">Sign in with the admin Google account</div>
+    <button class="pin-btn" id="admin-signin-btn" onclick="adminSignIn()">Sign in with Google</button>
+    <div class="pin-error" id="pin-error">Sign-in failed.</div>
+  </div>
+</div>
+
+<header id="admin-header" style="display:none;">
+  <div class="admin-brand">
+    <a href="index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;">
+      <img class="brand-logo" src="" id="admin-logo-img" alt="Maathruthva">
+      <img class="brand-wordmark" src="" id="admin-wordmark-img" alt="Maathruthva">
+    </a>
+    <span class="admin-badge">Admin</span>
+  </div>
+  <div class="head-right">
+    <a class="back-link" href="admin-orders.html">← Orders dashboard</a>
+    <button class="logout-btn" onclick="adminSignOut()">Sign out</button>
+  </div>
+</header>
+
+<div class="main" id="admin-main" style="display:none;">
+  <div class="page-title">Products</div>
+  <div class="page-sub">Add and manage what you sell. Changes appear on the website within a minute.</div>
+
+  <div class="stats">
+    <div class="stat-card"><div class="stat-val" id="st-total">—</div><div class="stat-label">All products</div></div>
+    <div class="stat-card"><div class="stat-val" id="st-visible">—</div><div class="stat-label">Visible on website</div></div>
+    <div class="stat-card"><div class="stat-val" id="st-hidden">—</div><div class="stat-label">Hidden</div></div>
+    <div class="stat-card"><div class="stat-val" id="st-oos">—</div><div class="stat-label">Out of stock</div></div>
+  </div>
+
+  <div class="section-tabs">
+    <button class="section-tab active" data-tab="products" onclick="adminTab('products')">All products</button>
+    <button class="section-tab" data-tab="categories" onclick="adminTab('categories')">Categories</button>
+  </div>
+
+  <div id="tab-products">
+    <div class="controls">
+      <input class="field-input search-input" id="f-search" type="text" placeholder="Search by name, ID or tag…" oninput="adminFilter()">
+      <select class="field-select" id="f-cat" onchange="adminFilter()"><option value="all">All categories</option></select>
+      <select class="field-select" id="f-status" onchange="adminFilter()">
+        <option value="all">Any status</option>
+        <option value="visible">Visible</option>
+        <option value="hidden">Hidden</option>
+        <option value="oos">Out of stock</option>
+      </select>
+      <button class="btn-primary" onclick="adminAdd('')">+ Add product</button>
+    </div>
+    <div class="plist" id="plist"><div class="spinner"></div></div>
+  </div>
+
+  <div id="tab-categories" style="display:none;">
+    <div class="cat-grid" id="cat-grid"></div>
+  </div>
+</div>
+
+<!-- Add / edit product -->
+<div id="pm-overlay">
+  <div class="pm-box" role="dialog" aria-modal="true" aria-labelledby="pm-title">
+    <div class="pm-head"><h2 id="pm-title">Add product</h2><button class="pm-x" onclick="adminCloseForm()" aria-label="Close">×</button></div>
+    <div class="pm-body">
+      <div class="pm-note" id="pm-builtin-note" style="display:none;">This is one of the three original products. Its page is hand-made, so only the name, prices, stock and visibility can be changed here.</div>
+      <div class="fgrid">
+        <div class="fld"><label>Product ID</label><input type="text" id="pm-id" readonly></div>
+        <div class="fld"><label>Category <span class="req">*</span></label><select id="pm-category"></select></div>
+        <div class="fld full"><label>Product name <span class="req">*</span></label><input type="text" id="pm-name" maxlength="100" placeholder="e.g. Ragi Almond Cookies"></div>
+        <div class="fld"><label>Selling price (₹) <span class="req">*</span></label><input type="number" id="pm-price" min="1" max="1000000" step="1" inputmode="numeric" placeholder="e.g. 249"></div>
+        <div class="fld"><label>Original price / MRP (₹)</label><input type="number" id="pm-mrp" min="1" max="1000000" step="1" inputmode="numeric" placeholder="optional, shown struck through"><div class="hint">Leave empty if there is no discount.</div></div>
+        <div class="fld extra"><label>Age group</label><input type="text" id="pm-age" maxlength="30" placeholder="e.g. 12+ Months (optional)"></div>
+        <div class="fld extra"><label>Pack size / weight</label><input type="text" id="pm-pack" maxlength="30" placeholder="e.g. 150 g"></div>
+        <div class="fld full extra"><label>Short description <span class="req">*</span></label><input type="text" id="pm-short" maxlength="200" placeholder="One or two lines shown on the product card"></div>
+        <div class="fld full extra"><label>Full description</label><textarea id="pm-desc" rows="5" maxlength="4000" placeholder="Tell parents about the product. Press Enter for a new paragraph."></textarea></div>
+        <div class="fld full extra"><label>Highlights</label><textarea id="pm-features" rows="4" maxlength="1200" placeholder="One highlight per line (up to 8), e.g.&#10;No added sugar&#10;Made with whole ragi"></textarea></div>
+        <div class="fld full extra"><label>Tags</label><input type="text" id="pm-tags" maxlength="200" placeholder="Separate with commas (up to 6), e.g. No added sugar, Gluten free"></div>
+        <div class="fld extra"><label>Ingredients / materials</label><textarea id="pm-ingredients" rows="3" maxlength="1000"></textarea></div>
+        <div class="fld extra"><label>How to use / care</label><textarea id="pm-usage" rows="3" maxlength="1000"></textarea></div>
+        <div class="fld full extra">
+          <label>Photos</label>
+          <div class="imgs" id="pm-imgs"></div>
+          <div class="img-add">
+            <button type="button" class="btn-ghost" onclick="document.getElementById('pm-file').click()">⬆ Upload photos</button>
+            <input type="file" id="pm-file" accept="image/*" multiple style="display:none;" onchange="adminPickFiles(this)">
+            <input type="text" class="field-input" id="pm-imglink" placeholder="…or paste an image link (https://)">
+            <button type="button" class="btn-ghost" onclick="adminAddLink()">Add link</button>
+          </div>
+          <div class="hint">The first photo is the main one. Square photos on a plain background look best. Up to 6.</div>
+        </div>
+        <div class="fld full"><div class="toggles">
+          <label class="sw"><input type="checkbox" id="pm-visible" checked><span></span> Visible on website</label>
+          <label class="sw"><input type="checkbox" id="pm-stock" checked><span></span> In stock</label>
+        </div></div>
+      </div>
+    </div>
+    <div class="pm-foot">
+      <div class="pm-status" id="pm-status"></div>
+      <button class="btn-ghost" onclick="adminCloseForm()">Cancel</button>
+      <button class="btn-primary" id="pm-save" style="margin-left:0;" onclick="adminSave()">Save product</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getFirestore, collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, limit } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getAuth, setPersistence, browserSessionPersistence, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBWhNCWiT-us4L_J5ihcCiniisX1Jy9SoU",
+  authDomain: "maathruthva.firebaseapp.com",
+  projectId: "maathruthva",
+  storageBucket: "maathruthva.firebasestorage.app",
+  messagingSenderId: "772318181453",
+  appId: "1:772318181453:web:e736b87f53c264b8cf8404"
+};
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+const storage = getStorage(app);
+
+const MTR = window.MTR;
+const esc = MTR.esc;
+const BUILTIN = MTR.BUILTIN_PAGES;           // FP01–FP03 have hand-made pages
+const MAX_IMAGES = 6;
+
+let products = [];
+let editing = null;       // { id, isNew, builtin }
+let formImages = [];
+let busy = false;
+
+/* ───────── helpers ───────── */
+const isVisible = p => p.isAvailable === 1 || p.isAvailable === true;
+const inStock = p => !(p.isStockAvailable === 0 || p.isStockAvailable === false);
+const catOf = p => MTR.categoryOf(p);
+const catName = slug => (MTR.BY_SLUG[slug] || {}).name || slug;
+const $ = id => document.getElementById(id);
+
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// Next free ID: FP + (highest number in use + 1). Numbers only, because the cart and orders key products by that number.
+function nextProductId() {
+  let max = 0;
+  products.forEach(p => { const m = /^FP(\d+)$/.exec(p.id); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  return 'FP' + String(max + 1).padStart(2, '0');
+}
+
+/* ───────── loading & rendering ───────── */
+async function loadProducts() {
+  $('plist').innerHTML = '<div class="spinner"></div>';
+  try {
+    const snap = await getDocs(collection(db, 'Food_Products'));
+    products = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    products.sort((a, b) => MTR.numOf(a.id) - MTR.numOf(b.id));
+    renderAll();
+  } catch (e) {
+    $('plist').innerHTML = '<div class="error-box">Could not load products: ' + esc(e.message) + '</div>';
+  }
+}
+
+function renderAll() { renderStats(); renderProducts(); renderCategories(); }
+
+function renderStats() {
+  $('st-total').textContent = products.length;
+  $('st-visible').textContent = products.filter(isVisible).length;
+  $('st-hidden').textContent = products.filter(p => !isVisible(p)).length;
+  $('st-oos').textContent = products.filter(p => !inStock(p)).length;
+}
+
+function filteredProducts() {
+  const q = $('f-search').value.trim().toLowerCase();
+  const cat = $('f-cat').value, st = $('f-status').value;
+  return products.filter(p => {
+    if (cat !== 'all' && catOf(p) !== cat) return false;
+    if (st === 'visible' && !isVisible(p)) return false;
+    if (st === 'hidden' && isVisible(p)) return false;
+    if (st === 'oos' && inStock(p)) return false;
+    if (q) {
+      const hay = [p.name, p.id, ...(Array.isArray(p.tags) ? p.tags : [])].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function rowHtml(p) {
+  const img = MTR.imagesOf(p)[0];
+  const cat = MTR.BY_SLUG[catOf(p)];
+  const mrp = (typeof p.actualPrice === 'number' && p.actualPrice > p.price) ? '<s>₹' + esc(p.actualPrice) + '</s>' : '';
+  const builtin = !!BUILTIN[p.id];
+  const meta = [esc(p.id), esc(catName(catOf(p))), p.ageGroup ? esc(p.ageGroup) : '', p.packSize ? esc(p.packSize) : ''].filter(Boolean).join(' · ');
+  return '<div class="prow" data-id="' + esc(p.id) + '">' +
+    '<div class="pthumb">' + (img ? '<img src="' + esc(img) + '" alt="">' : cat.icon) + '</div>' +
+    '<div><div class="pname">' + esc(p.name || p.id) + (builtin ? ' <span class="chip builtin">Original</span>' : '') + '</div><div class="pmeta">' + meta + '</div></div>' +
+    '<div class="pprice">' + (typeof p.price === 'number' ? '₹' + esc(p.price) : '<span style="color:#c0392b">No price</span>') + mrp + '</div>' +
+    '<label class="sw"><input type="checkbox" data-act="vis"' + (isVisible(p) ? ' checked' : '') + '><span></span> Visible</label>' +
+    '<label class="sw"><input type="checkbox" data-act="stock"' + (inStock(p) ? ' checked' : '') + '><span></span> In stock</label>' +
+    '<div class="pact"><button class="btn-ghost" data-act="edit">Edit</button>' +
+      '<a class="btn-ghost" target="_blank" rel="noopener" href="' + esc(MTR.pageFor({ productId: p.id })) + '">View</a>' +
+      (builtin ? '' : '<button class="btn-danger" data-act="del">Delete</button>') + '</div>' +
+  '</div>';
+}
+
+function renderProducts() {
+  const list = filteredProducts();
+  if (!products.length) {
+    $('plist').innerHTML = '<div class="empty-state"><h3>No products yet</h3><p>Click “Add product” to create the first one.</p></div>';
+  } else if (!list.length) {
+    $('plist').innerHTML = '<div class="empty-state"><h3>No products match</h3><p>Try a different search or filter.</p></div>';
+  } else {
+    $('plist').innerHTML = list.map(rowHtml).join('');
+  }
+}
+
+function renderCategories() {
+  $('cat-grid').innerHTML = MTR.CATEGORIES.map(c => {
+    const all = products.filter(p => catOf(p) === c.slug);
+    const vis = all.filter(isVisible);
+    const live = vis.length > 0;
+    return '<div class="cat-card" data-cat="' + esc(c.slug) + '">' +
+      '<div class="cat-top"><span class="cat-icon">' + c.icon + '</span><span class="cat-name">' + esc(c.name) + '</span>' +
+      '<span class="badge ' + (live ? 'live' : 'soon') + '">' + (live ? 'Live on website' : 'Coming soon') + '</span></div>' +
+      '<div class="cat-blurb">' + esc(c.blurb) + '</div>' +
+      '<div class="cat-counts"><strong>' + all.length + '</strong> product' + (all.length === 1 ? '' : 's') + ' · <strong>' + vis.length + '</strong> visible</div>' +
+      '<div class="cat-actions"><button class="btn-primary" style="margin-left:0;padding:8px 18px;font-size:13px;" data-act="cat-add">+ Add product</button>' +
+      '<button class="btn-ghost" data-act="cat-view">View products</button>' +
+      '<a class="btn-ghost" target="_blank" rel="noopener" href="' + esc(c.page) + '">Open page</a></div>' +
+    '</div>';
+  }).join('');
+}
+
+function fillCategorySelects() {
+  const opts = MTR.CATEGORIES.map(c => '<option value="' + esc(c.slug) + '">' + c.icon + ' ' + esc(c.name) + '</option>').join('');
+  $('pm-category').innerHTML = opts;
+  $('f-cat').innerHTML = '<option value="all">All categories</option>' + opts;
+}
+
+/* ───────── list actions (toggles, edit, delete) ───────── */
+$('plist').addEventListener('change', async (ev) => {
+  const box = ev.target.closest('input[data-act]');
+  if (!box) return;
+  const row = box.closest('.prow'); const id = row.dataset.id;
+  const p = products.find(x => x.id === id); if (!p) return;
+  const field = box.dataset.act === 'vis' ? 'isAvailable' : 'isStockAvailable';
+  const value = box.checked ? 1 : 0;
+  box.disabled = true;
+  try {
+    await updateDoc(doc(db, 'Food_Products', id), { [field]: value, updatedAt: serverTimestamp() });
+    p[field] = value;
+    renderStats(); renderCategories();
+    toast((box.dataset.act === 'vis' ? (value ? 'Now visible: ' : 'Hidden: ') : (value ? 'In stock: ' : 'Out of stock: ')) + (p.name || id));
+    if ($('f-status').value !== 'all') renderProducts();
+  } catch (e) {
+    box.checked = !box.checked;
+    alert('Could not save the change: ' + e.message);
+  } finally { box.disabled = false; }
+});
+
+$('plist').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-act]'); if (!btn) return;
+  const id = btn.closest('.prow').dataset.id;
+  if (btn.dataset.act === 'edit') openForm(id);
+  if (btn.dataset.act === 'del') deleteProduct(id);
+});
+
+$('cat-grid').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-act]'); if (!btn) return;
+  const slug = btn.closest('.cat-card').dataset.cat;
+  if (btn.dataset.act === 'cat-add') openForm(null, slug);
+  if (btn.dataset.act === 'cat-view') { $('f-cat').value = slug; $('f-status').value = 'all'; $('f-search').value = ''; setTab('products'); renderProducts(); }
+});
+
+async function deleteProduct(id) {
+  const p = products.find(x => x.id === id); if (!p || BUILTIN[id]) return;
+  if (!confirm('Delete "' + (p.name || id) + '" (' + id + ') for good?\n\nCustomers will no longer see it. Orders already placed keep their own details.\nThis cannot be undone. To just take it off the website for now, switch off "Visible" instead.')) return;
+  try {
+    await deleteDoc(doc(db, 'Food_Products', id));
+    products = products.filter(x => x.id !== id);
+    renderAll(); toast('Deleted ' + (p.name || id));
+  } catch (e) { alert('Could not delete: ' + e.message); }
+}
+
+/* ───────── add / edit form ───────── */
+function openForm(id, presetCat) {
+  const p = id ? products.find(x => x.id === id) : null;
+  const builtin = !!(p && BUILTIN[p.id]);
+  editing = { id: p ? p.id : nextProductId(), isNew: !p, builtin };
+  document.body.classList.toggle('builtin-edit', builtin);
+  $('pm-builtin-note').style.display = builtin ? 'block' : 'none';
+  $('pm-title').textContent = p ? 'Edit product' : 'Add product';
+  $('pm-id').value = editing.id;
+  $('pm-category').value = p ? catOf(p) : (presetCat || 'food');
+  $('pm-category').disabled = builtin;
+  $('pm-name').value = p ? (p.name || '') : '';
+  $('pm-price').value = p && typeof p.price === 'number' ? p.price : '';
+  $('pm-mrp').value = p && typeof p.actualPrice === 'number' ? p.actualPrice : '';
+  $('pm-age').value = p ? (p.ageGroup || '') : '';
+  $('pm-pack').value = p ? (p.packSize || '') : '';
+  $('pm-short').value = p ? (p.shortDescription || '') : '';
+  $('pm-desc').value = p ? (p.description || '') : '';
+  $('pm-features').value = p && Array.isArray(p.features) ? p.features.join('\n') : '';
+  $('pm-tags').value = p && Array.isArray(p.tags) ? p.tags.join(', ') : '';
+  $('pm-ingredients').value = p ? (p.ingredients || '') : '';
+  $('pm-usage').value = p ? (p.usage || '') : '';
+  $('pm-visible').checked = p ? isVisible(p) : true;
+  $('pm-stock').checked = p ? inStock(p) : true;
+  formImages = p ? MTR.imagesOf(p) : [];
+  $('pm-imglink').value = '';
+  setStatus('');
+  renderImages();
+  $('pm-save').disabled = false; busy = false;
+  $('pm-overlay').classList.add('open');
+  $('pm-overlay').scrollTop = 0;
+  setTimeout(() => $('pm-name').focus(), 50);
+}
+function closeForm() { if (busy) return; $('pm-overlay').classList.remove('open'); editing = null; }
+function setStatus(msg, isErr) { const s = $('pm-status'); s.textContent = msg; s.classList.toggle('err', !!isErr); }
+
+function renderImages() {
+  $('pm-imgs').innerHTML = formImages.map((u, i) =>
+    '<div class="img-item' + (i === 0 ? ' main' : '') + '"><div class="im"><img src="' + esc(u) + '" alt=""></div>' +
+    (i === 0 ? '<span class="mainbadge">Main</span>' : '') +
+    '<div class="row">' + (i === 0 ? '<span></span>' : '<button type="button" data-img="main" data-i="' + i + '">Make main</button>') +
+    '<button type="button" data-img="rm" data-i="' + i + '">Remove</button></div></div>').join('');
+}
+$('pm-imgs').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-img]'); if (!b) return;
+  const i = parseInt(b.dataset.i, 10);
+  if (b.dataset.img === 'rm') formImages.splice(i, 1);
+  if (b.dataset.img === 'main') formImages.unshift(formImages.splice(i, 1)[0]);
+  renderImages();
+});
+
+function addLink() {
+  const u = MTR.safeUrl($('pm-imglink').value);
+  if (!u || !/^https:\/\//.test(u)) { setStatus('Please paste a full image link that starts with https://', true); return; }
+  if (formImages.length >= MAX_IMAGES) { setStatus('You can add up to ' + MAX_IMAGES + ' photos.', true); return; }
+  if (!formImages.includes(u)) formImages.push(u);
+  $('pm-imglink').value = ''; setStatus(''); renderImages();
+}
+
+// Shrinks a photo to a web-friendly size (max 1400 px) so pages stay fast. Keeps transparency when the browser can save WebP.
+async function compressImage(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(bmp, 0, 0, w, h);
+  let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.86));
+  if (blob && blob.type === 'image/webp') return { blob, ext: 'webp', type: 'image/webp' };
+  x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+  return { blob, ext: 'jpg', type: 'image/jpeg' };
+}
+
+async function pickFiles(input) {
+  const files = Array.from(input.files || []); input.value = '';
+  if (!files.length || !editing) return;
+  const room = MAX_IMAGES - formImages.length;
+  if (room <= 0) { setStatus('You can add up to ' + MAX_IMAGES + ' photos.', true); return; }
+  busy = true; $('pm-save').disabled = true;
+  let done = 0, failed = '';
+  for (const f of files.slice(0, room)) {
+    if (!/^image\//.test(f.type)) { failed = '“' + f.name + '” is not a picture.'; continue; }
+    if (f.size > 15 * 1024 * 1024) { failed = '“' + f.name + '” is larger than 15 MB.'; continue; }
+    setStatus('Uploading photo ' + (done + 1) + ' of ' + Math.min(files.length, room) + '…');
+    try {
+      const { blob, ext, type } = await compressImage(f);
+      const path = 'product-images/' + editing.id + '-' + Date.now() + '-' + done + '.' + ext;
+      const r = storageRef(storage, path);
+      await uploadBytes(r, blob, { contentType: type, cacheControl: 'public,max-age=31536000' });
+      formImages.push(await getDownloadURL(r)); done++;
+      renderImages();
+    } catch (e) {
+      failed = (e && e.code === 'storage/unauthorized')
+        ? 'Photo upload is not allowed yet: Firebase Storage rules must let the admin upload (see storage.rules in the project). You can paste an image link instead.'
+        : 'Upload failed: ' + (e && e.message ? e.message : e);
+      break;
+    }
+  }
+  busy = false; $('pm-save').disabled = false;
+  if (failed) setStatus(failed, true); else setStatus(done ? done + ' photo' + (done === 1 ? '' : 's') + ' added.' : '');
+  if (files.length > room) setStatus('Only ' + room + ' more photo(s) fit; the rest were skipped.', true);
+}
+
+function lines(v, max, each) {
+  return String(v || '').split('\n').map(s => s.trim()).filter(Boolean).slice(0, max).map(s => s.slice(0, each));
+}
+
+function collectForm() {
+  const err = [];
+  const name = $('pm-name').value.trim();
+  const price = parseInt($('pm-price').value, 10);
+  const mrpRaw = $('pm-mrp').value.trim();
+  const mrp = mrpRaw === '' ? null : parseInt(mrpRaw, 10);
+  if (!name) err.push('Enter the product name.');
+  if (!Number.isInteger(price) || price < 1) err.push('Enter a selling price of at least ₹1.');
+  if (mrp !== null && (!Number.isInteger(mrp) || mrp < 1)) err.push('The original price must be a whole number.');
+  if (mrp !== null && Number.isInteger(price) && mrp <= price) err.push('The original price must be higher than the selling price. Leave it empty if there is no discount.');
+  const data = {
+    productId: editing.id, name,
+    price, isAvailable: $('pm-visible').checked ? 1 : 0, isStockAvailable: $('pm-stock').checked ? 1 : 0,
+    updatedAt: serverTimestamp()
+  };
+  data.actualPrice = mrp !== null ? mrp : (editing.isNew ? undefined : deleteField());
+  if (data.actualPrice === undefined) delete data.actualPrice;
+  if (!editing.builtin) {
+    const short = $('pm-short').value.trim();
+    if (!short) err.push('Add a short description for the product card.');
+    data.category = $('pm-category').value;
+    data.shortDescription = short;
+    data.description = $('pm-desc').value.trim().slice(0, 4000);
+    data.ageGroup = $('pm-age').value.trim();
+    data.packSize = $('pm-pack').value.trim();
+    data.features = lines($('pm-features').value, 8, 120);
+    data.tags = $('pm-tags').value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 6).map(s => s.slice(0, 40));
+    data.ingredients = $('pm-ingredients').value.trim();
+    data.usage = $('pm-usage').value.trim();
+    data.images = formImages.slice(0, MAX_IMAGES);
+    data.image = data.images[0] || '';
+    if (data.isAvailable && !data.image) err.push('Add at least one photo before making the product visible (or switch off “Visible on website” to save it as a draft).');
+  }
+  return { data, err };
+}
+
+async function saveForm() {
+  if (!editing || busy) return;
+  const { data, err } = collectForm();
+  if (err.length) { setStatus(err[0], true); return; }
+  busy = true; $('pm-save').disabled = true; setStatus('Saving…');
+  try {
+    const ref = doc(db, 'Food_Products', editing.id);
+    if (editing.isNew) {
+      if ((await getDoc(ref)).exists()) throw new Error('A product with ID ' + editing.id + ' already exists. Reload the page and try again.');
+      data.createdAt = serverTimestamp();
+      await setDoc(ref, data);
+    } else {
+      await setDoc(ref, data, { merge: true });
+    }
+    busy = false;
+    toast((editing.isNew ? 'Added ' : 'Saved ') + data.name);
+    $('pm-overlay').classList.remove('open'); editing = null;
+    await loadProducts();
+  } catch (e) {
+    busy = false; $('pm-save').disabled = false;
+    setStatus('Could not save: ' + (e && e.code === 'permission-denied' ? 'this account is not allowed to change products (Firestore rules).' : e.message), true);
+  }
+}
+
+/* ───────── tabs, filters, sign-in ───────── */
+function setTab(t) {
+  document.querySelectorAll('.section-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  $('tab-products').style.display = t === 'products' ? 'block' : 'none';
+  $('tab-categories').style.display = t === 'categories' ? 'block' : 'none';
+}
+
+window.adminTab = setTab;
+window.adminFilter = renderProducts;
+window.adminAdd = (slug) => openForm(null, slug || undefined);
+window.adminCloseForm = closeForm;
+window.adminSave = saveForm;
+window.adminPickFiles = pickFiles;
+window.adminAddLink = addLink;
+window.adminSignOut = () => { signOut(auth).finally(() => location.reload()); };
+// Test hook: lets the page be exercised with sample data without signing in.
+window.__adminProducts = { setProducts: (list) => { products = list.map(p => ({ ...p })); renderAll(); }, openForm, collectForm: () => collectForm() };
+
+window.adminSignIn = async function () {
+  const err = $('pin-error'), btn = $('admin-signin-btn');
+  err.style.display = 'none'; btn.disabled = true;
+  try {
+    await setPersistence(auth, browserSessionPersistence);
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  } catch (e) {
+    const msgs = {
+      'auth/popup-blocked': 'Your browser blocked the sign-in popup. Allow popups for this site and try again.',
+      'auth/unauthorized-domain': 'This domain is not authorized for sign-in in Firebase Authentication settings.',
+      'auth/network-request-failed': 'Network error. Check your connection and try again.'
+    };
+    if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+      err.textContent = msgs[e.code] || 'Sign-in failed. Please try again.'; err.style.display = 'block';
+    }
+  } finally { btn.disabled = false; }
+};
+
+function showGate(message) {
+  $('login-gate').style.display = 'flex'; $('admin-header').style.display = 'none'; $('admin-main').style.display = 'none';
+  if (message) { const e = $('pin-error'); e.textContent = message; e.style.display = 'block'; }
+}
+let started = false;
+onAuthStateChanged(auth, async (user) => {
+  const isStaff = !!user && !!user.email && user.providerData.some(p => p.providerId === 'google.com' || p.providerId === 'password');
+  if (!isStaff) { showGate(); return; }
+  try {
+    // Denied for every account except the admin's once the Firestore rules are published (same check as the orders dashboard).
+    await getDocs(query(collection(db, 'all_orders'), limit(1)));
+  } catch (e) {
+    if (e && e.code === 'permission-denied') { showGate('This Google account is not authorized for the admin panel.'); signOut(auth); return; }
+  }
+  $('login-gate').style.display = 'none'; $('admin-header').style.display = 'flex'; $('admin-main').style.display = 'block';
+  if (!started) { started = true; fillCategorySelects(); loadProducts(); }
+});
+fillCategorySelects();
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('pm-overlay').classList.contains('open')) closeForm(); });
+</script>
+
+<script>
+// Logo images are taken from the home page, as on the orders dashboard.
+(async function(){
+  try{
+    const html = await fetch('index.html').then(r=>r.text());
+    const d = new DOMParser().parseFromString(html,'text/html');
+    const logo = d.querySelector('img.brand-logo')?.getAttribute('src');
+    const word = d.querySelector('img.brand-wordmark')?.getAttribute('src');
+    if(logo) document.getElementById('admin-logo-img').src = logo;
+    if(word) document.getElementById('admin-wordmark-img').src = word;
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
