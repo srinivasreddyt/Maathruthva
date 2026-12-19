@@ -244,6 +244,7 @@
 .oos-note{background:#fdecea;color:#8a2a22;border-radius:10px;padding:10px 14px;font-size:14px;margin:0 0 12px;}
 </style>
 <script src="product-catalog.js"></script>
+<script src="storefront.js"></script>
 <script src="nav-loader.js" defer></script>
 </head>
 <body>
@@ -538,6 +539,7 @@
       if(!i||!(i.qty>0))return;
       var base=(i.name||'').replace(/ \(.*\)$/,'');
       var pid=i.productId||(i.id?'FP'+String(i.id).padStart(2,'0'):'')||NAME_PID[base]||idmap[base]||'';
+      if(window.MTR&&MTR.isHidden(pid))return;
       var known=FP_INFO[pid]||{},e=cat[pid];
       var name=i.name||(e&&e.name)||known.name;
       var price=(e&&typeof e.price==='number')?e.price:(i.price||known.price);
@@ -554,7 +556,7 @@
   if(window.restoreCartLines(saved))renderCart();
   updateNavBtn();
   // Once the live catalog is in, bring the prices of restored lines up to date.
-  function refreshPrices(){var cat=window.PRODUCT_CATALOG||{},ch=false;Object.keys(cart).forEach(function(k){var e=cat[cart[k].productId];if(e&&typeof e.price==='number'&&cart[k].price!==e.price){cart[k].price=e.price;ch=true;}});if(ch)renderCart();}
+  function refreshPrices(){var cat=window.PRODUCT_CATALOG||{},ch=false,gone=false;Object.keys(cart).forEach(function(k){var p=cart[k].productId;if(window.MTR&&MTR.isHidden(p)){delete cart[k];gone=true;ch=true;return;}var e=cat[p];if(e&&typeof e.price==='number'&&cart[k].price!==e.price){cart[k].price=e.price;ch=true;}});if(ch)renderCart();if(gone){saveCartToStorage();updateNavBtn();}}
   if(window.PRODUCT_CATALOG)refreshPrices();else document.addEventListener('productCatalogReady',refreshPrices);
 })();
 </script>

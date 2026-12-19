@@ -62,7 +62,7 @@
   var url = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID +
             '/databases/(default)/documents/Food_Products?pageSize=300';  // default page size is 20
   fetch(url)
-    .then(function (r) { return r.json(); })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (data) {
       var docs = (data.documents || []);
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), docs: docs })); } catch (e) {}

@@ -109,10 +109,58 @@
     return entries.length;
   }
 
+  // True when the owner has switched a product off (Visible = off) in the admin panel. Never true while the live list
+  // could not be loaded, so a network problem cannot hide the shop.
+  function isHidden(pid) {
+    if (window.PRODUCT_CATALOG_FALLBACK) return false;
+    var all = window.PRODUCT_CATALOG_ALL || [];
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].productId === pid) return !(all[i].isAvailable === 1 || all[i].isAvailable === true);
+    }
+    return false;
+  }
+
+  // The three original products have hand-made cards, footer links and pages. When one is switched off, remove every
+  // card or link for it and turn its own page into a "not available" notice.
+  function pageKey(p) { return String(p || '').split('?')[0].replace(/\.html$/i, '').toLowerCase(); }
+  function showUnavailable() {
+    if (document.getElementById('mtr-unavailable')) return;
+    ['.crumb', 'section.product', 'section.detail', 'section.nutrition', 'section.steps', 'section.faq', 'section.related']
+      .forEach(function (sel) { document.querySelectorAll(sel).forEach(function (el) { el.style.display = 'none'; }); });
+    var foot = document.querySelector('footer');
+    if (!foot) return;
+    var d = document.createElement('section');
+    d.id = 'mtr-unavailable';
+    d.innerHTML = '<div class="wrap" style="text-align:center;padding:90px 20px;color:var(--olive);font-size:1.05rem;line-height:1.7;">' +
+      '<div style="font-size:2.4rem;margin-bottom:12px;">🌿</div>Sorry, this product is not available right now.<br><br>' +
+      '<a href="Food_Products.html" style="color:var(--sage-deep);text-decoration:underline;">See our other products</a></div>';
+    foot.parentNode.insertBefore(d, foot);
+    window.__outOfStock = true;   // the page's own add-to-cart and buy-now buttons check this
+    document.title = 'Product unavailable \u2014 Maathruthva';
+    var m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m);
+  }
+  function applyHiddenBuiltins() {
+    var here = pageKey((location.pathname.split('/').pop()) || '');
+    Object.keys(BUILTIN_PAGES).forEach(function (pid) {
+      if (!isHidden(pid)) return;
+      var page = BUILTIN_PAGES[pid];
+      document.querySelectorAll('a[href="' + page + '"]').forEach(function (a) {
+        var box = a.closest('.prod, .card, .rel-card, li');
+        if (box) box.style.display = 'none';
+      });
+      if (here === pageKey(page)) showUnavailable();
+    });
+  }
+  function boot() {
+    if (window.PRODUCT_CATALOG) applyHiddenBuiltins();
+    document.addEventListener('productCatalogReady', applyHiddenBuiltins);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
   window.MTR = {
     CATEGORIES: CATEGORIES, BY_SLUG: BY_SLUG, BUILTIN_PAGES: BUILTIN_PAGES,
     esc: esc, safeUrl: safeUrl, categoryOf: categoryOf, pageFor: pageFor, imagesOf: imagesOf, numOf: numOf,
     isOutOfStock: isOutOfStock, discountPct: discountPct, productsIn: productsIn, cardHtml: cardHtml,
-    renderInto: renderInto, injectCss: injectCss
+    renderInto: renderInto, injectCss: injectCss, isHidden: isHidden
   };
 })();
