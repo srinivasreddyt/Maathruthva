@@ -124,6 +124,10 @@
   .prod-top{height:240px;display:flex;align-items:center;justify-content:center;padding:14px;}
   .prod-1 .prod-top{background:#F1F4E6;} .prod-2 .prod-top{background:#EEF3E0;} .prod-3 .prod-top{background:#FBEFEC;}
   .prod-top img{width:100%;height:100%;object-fit:contain;}
+  .prod-top{position:relative;}
+  .prod.oos .prod-top img{filter:grayscale(60%) opacity(.75);}
+  .oos-ribbon{position:absolute;top:14px;left:14px;background:#c0392b;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:5px 12px;border-radius:20px;z-index:2;}
+  .prod.oos .prod-btn{background:#ccc;color:#888;cursor:not-allowed;}
   .prod-info{padding:20px 22px 24px;display:flex;flex-direction:column;flex:1;}
   .prod-info h3{font-size:1.5rem;color:var(--sage-dark);margin-bottom:2px;}
   .prod-info .tag{font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:500;margin-bottom:12px;}
@@ -782,6 +786,17 @@ function _applyProdNames(){
   document.querySelectorAll('[data-price-pid]').forEach(function(el){
     var entry = window.PRODUCT_CATALOG && window.PRODUCT_CATALOG[el.dataset.pricePid];
     if(entry && typeof entry.price === 'number') _renderPrice(el, entry);
+  });
+  // Out-of-stock products: grey the card, add a ribbon and disable the button (the product page explains it too).
+  document.querySelectorAll('.prod').forEach(function(card){
+    var h = card.querySelector('[data-pid]');
+    var entry = h && window.PRODUCT_CATALOG && window.PRODUCT_CATALOG[h.dataset.pid];
+    if(!entry || !(entry.isStockAvailable === 0 || entry.isStockAvailable === false) || card.classList.contains('oos')) return;
+    card.classList.add('oos');
+    var top = card.querySelector('.prod-top');
+    if(top){ var r = document.createElement('div'); r.className = 'oos-ribbon'; r.textContent = 'Out of Stock'; top.appendChild(r); }
+    var b = card.querySelector('.prod-btn');
+    if(b){ b.disabled = true; b.textContent = 'Out of stock'; b.removeAttribute('onclick'); }
   });
 }
 if(window.PRODUCT_CATALOG) _applyProdNames();
