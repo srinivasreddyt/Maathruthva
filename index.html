@@ -157,6 +157,7 @@
   .contact-form input,.contact-form textarea{flex:1;padding:14px 20px;border-radius:18px;border:1px solid rgba(138,122,80,.35);background:var(--cream-deep);font-family:'Jost';font-size:.92rem;color:var(--ink);resize:vertical;}
   .contact-form input:focus,.contact-form textarea:focus{outline:none;border-color:var(--sage);}
   .contact-form .sub-btn{align-self:center;padding:14px 40px;}
+  .hp-field{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;}
   .contact-form .sub-btn:disabled{opacity:.6;cursor:not-allowed;}
   @media (max-width:600px){.contact-form-row{flex-direction:column;}}
 
@@ -501,6 +502,7 @@
         <input type="email" id="cf-email" placeholder="Email address (optional if mobile provided)" aria-label="Email" maxlength="120">
       </div>
       <textarea id="cf-message" placeholder="Your query or message" aria-label="Message" required rows="4" maxlength="2000"></textarea>
+      <div class="hp-field" aria-hidden="true"><input type="text" id="cf-hp" name="hp_contact" tabindex="-1" autocomplete="off"></div>
       <button class="sub-btn" type="submit" id="cf-submit-btn">Send Message</button>
     </form>
   </div>
@@ -699,11 +701,9 @@ function renderCartDrawer(){
 <script type="module">
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 const _a = getApps().length ? getApps()[0] : initializeApp({apiKey:"AIzaSyBWhNCWiT-us4L_J5ihcCiniisX1Jy9SoU",authDomain:"maathruthva.firebaseapp.com",projectId:"maathruthva",storageBucket:"maathruthva.firebasestorage.app",messagingSenderId:"772318181453",appId:"1:772318181453:web:e736b87f53c264b8cf8404"});
 onAuthStateChanged(getAuth(_a),(u)=>{const s=JSON.parse(localStorage.getItem('mtr_user')||'null');if(!u&&s&&s.loggedIn&&!s.guest){localStorage.removeItem('mtr_user');localStorage.removeItem('mtr_addresses');location.reload();}});
 
-const _db = getFirestore(_a);
 
 function _contactSessionUser(){
   var s = JSON.parse(localStorage.getItem('mtr_user')||'null');
@@ -746,24 +746,40 @@ window.submitContactQuery = function(ev){
   if(!mobile && !email){ showToast('Please provide a mobile number or email'); return false; }
   var btn = document.getElementById('cf-submit-btn');
   btn.disabled = true; btn.textContent = 'Sending...';
-  addDoc(collection(_db, 'customer_queries'), {
-    name: name,
-    mobile: mobile || null,
-    email: email || null,
-    uid: u ? u.uid : null,
-    message: message,
-    createdAt: serverTimestamp(),
-    status: 'new'
-  }).then(function(){
-    showToast('Thanks for contacting Maathruthva! One of our executives will get in touch with you soon.');
-    document.getElementById('contact-form').reset();
-    _applyContactFormMode();
-  }).catch(function(e){
-    console.error('[Contact] Save error:', e);
-    showToast('Something went wrong. Please try again.');
-  }).finally(function(){
-    btn.disabled = false; btn.textContent = 'Send Message';
-  });
+  (async function(){
+    try{
+      // Logged-in visitors send their Firebase login so the server can confirm who is writing.
+      var headers = {'Content-Type':'application/json'};
+      if(u){
+        try{
+          var _auth = getAuth(_a);
+          await _auth.authStateReady();
+          if(_auth.currentUser) headers['Authorization'] = 'Bearer ' + await _auth.currentUser.getIdToken();
+        }catch(e){ /* send as a guest */ }
+      }
+      var res = await fetch('https://maathruthva-backend.vercel.app/api/contact', {
+        method:'POST', headers: headers,
+        body: JSON.stringify({name:name, mobile:mobile, email:email, message:message, company: document.getElementById('cf-hp').value})
+      });
+      var data = await res.json().catch(function(){ return {}; });
+      if(res.ok){
+        showToast('Thanks for contacting Maathruthva! One of our executives will get in touch with you soon.');
+        document.getElementById('contact-form').reset();
+        _applyContactFormMode();
+      } else if(res.status === 429){
+        showToast('Too many messages in a short time. Please wait a minute and try again.');
+      } else if(res.status === 400 && data.error){
+        showToast(data.error);
+      } else {
+        showToast('Something went wrong. Please try again.');
+      }
+    }catch(e){
+      console.error('[Contact] Send error:', e);
+      showToast('Something went wrong. Please try again.');
+    }finally{
+      btn.disabled = false; btn.textContent = 'Send Message';
+    }
+  })();
   return false;
 };
 </script>

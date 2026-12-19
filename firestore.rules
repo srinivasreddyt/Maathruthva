@@ -32,17 +32,11 @@ service cloud.firestore {
       allow list, write: if isAdmin();
     }
 
-    // Contact form: anyone may submit a well-formed message, only the admin can read or manage them.
+    // Contact form: messages are created by the backend only (/api/contact checks them, filters bots and rate-limits, then
+    // writes with the service account, which bypasses these rules). Browsers can no longer write here directly; this closed
+    // the hole that let bots fill the admin Queries tab. Only the admin reads or manages the messages.
     match /customer_queries/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'mobile', 'email', 'uid', 'message', 'createdAt', 'status'])
-        && request.resource.data.keys().hasAll(['name', 'message', 'createdAt', 'status'])
-        && str(request.resource.data.name, 80)
-        && str(request.resource.data.message, 2000)
-        && optStr(request.resource.data.get('mobile', null), 20)
-        && optStr(request.resource.data.get('email', null), 120)
-        && request.resource.data.status == 'new'
-        && request.resource.data.createdAt == request.time
-        && (request.resource.data.get('uid', null) == null || request.resource.data.uid == request.auth.uid);
+      allow create: if false;
       allow read, update, delete: if isAdmin();
     }
 
