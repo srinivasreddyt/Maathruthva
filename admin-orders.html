@@ -239,6 +239,9 @@
     .btn-resolve{background:#b5451b;color:#fff;border:none;padding:7px 18px;border-radius:20px;font-family:'Jost',sans-serif;font-size:12px;cursor:pointer;}
     .btn-resolve:hover{background:#9a3a17;}
     .btn-resolve:disabled{background:#ccc;cursor:not-allowed;}
+    .btn-delete-shown{padding:9px 18px;background:#fff;border:1.5px solid #c0392b;border-radius:10px;font-family:'Jost',sans-serif;font-size:13px;color:#c0392b;cursor:pointer;}
+    .btn-delete-shown:hover:not(:disabled){background:#c0392b;color:#fff;}
+    .btn-delete-shown:disabled{border-color:#e0d8cc;color:#bbb;cursor:not-allowed;}
     .btn-delete-query{background:#fff;color:#c0392b;border:1.5px solid #c0392b;padding:6px 16px;border-radius:20px;font-family:'Jost',sans-serif;font-size:12px;cursor:pointer;}
     .btn-delete-query:hover{background:#c0392b;color:#fff;}
     .btn-delete-query:disabled{background:#fff;color:#ccc;border-color:#ccc;cursor:not-allowed;}
@@ -391,6 +394,7 @@
         </select>
       </div>
       <button class="refresh-btn" onclick="adminLoadQueries()">↻ Refresh</button>
+      <button class="btn-delete-shown" id="queries-delete-shown-btn" onclick="adminDeleteShownQueries()" disabled>🗑 Delete all shown</button>
       <span id="queries-last-updated" style="font-size:12px;color:#aaa;"></span>
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
@@ -513,7 +517,7 @@
 <script type="module">
 /* v3 */
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getFirestore, collection, collectionGroup, query, where, getDocs, getDoc, doc, updateDoc, deleteDoc, orderBy, setDoc, serverTimestamp, limit } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, collectionGroup, query, where, getDocs, getDoc, doc, updateDoc, deleteDoc, writeBatch, orderBy, setDoc, serverTimestamp, limit } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { getAuth, setPersistence, browserSessionPersistence, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 
 const firebaseConfig = {
@@ -1051,8 +1055,8 @@ function setQueriesStatusFilter(val) {
   renderQueries();
 }
 
-function renderQueries() {
-  const grid = document.getElementById('queries-grid');
+// The messages currently shown: date, status and search filters applied.
+function filteredQueries() {
   let filtered = queriesDateFilter ? allQueries.filter(q => queryDateStr(q).startsWith(queriesDateFilter)) : allQueries;
   if (queriesStatusFilter === 'resolved') {
     filtered = filtered.filter(q => q.status === 'resolved');
@@ -1068,6 +1072,20 @@ function renderQueries() {
       return msg.includes(sq) || email.includes(sq) || mobile.includes(sq);
     });
   }
+  return filtered;
+}
+
+function updateDeleteShownButton(count) {
+  const btn = document.getElementById('queries-delete-shown-btn');
+  if (!btn) return;
+  btn.disabled = count === 0;
+  btn.textContent = count ? '🗑 Delete all shown (' + count + ')' : '🗑 Delete all shown';
+}
+
+function renderQueries() {
+  const grid = document.getElementById('queries-grid');
+  const filtered = filteredQueries();
+  updateDeleteShownButton(filtered.length);
   if (!filtered.length) {
     const statusNote = queriesStatusFilter === 'resolved' ? 'resolved' : (queriesStatusFilter === 'open' ? 'unresolved' : '');
     const msg = queriesSearchQuery ? 'No queries match your search' : (queriesDateFilter ? 'No queries on this date' : (statusNote ? `No ${statusNote} queries` : 'No queries yet'));
@@ -1688,6 +1706,48 @@ async function deleteQuery(docId) {
   }
 }
 
+// Permanently removes every message currently shown in the Queries list (respecting the date, status and search filters).
+// Needs the word DELETE typed in, because it cannot be undone. Only the admin account can do this (database rules).
+async function deleteShownQueries() {
+  const shown = filteredQueries();
+  if (!shown.length) return;
+  const n = shown.length;
+  const filters = [];
+  if (queriesDateFilter) filters.push('date ' + queriesDateFilter);
+  if (queriesStatusFilter !== 'all') filters.push(queriesStatusFilter === 'resolved' ? 'resolved only' : 'unresolved only');
+  if (queriesSearchQuery) filters.push('search "' + queriesSearchQuery + '"');
+  const scope = filters.length
+    ? 'Filters applied: ' + filters.join(', ') + '.'
+    : 'NO FILTER IS APPLIED, so this is EVERY message in the list.';
+  const sample = shown.slice(0, 3).map(q => (q.name || 'Unknown')).join(', ') + (n > 3 ? ', ...' : '');
+  const typed = prompt('This will permanently delete ' + n + (n === 1 ? ' message' : ' messages') + ' (' + sample + ').\n' + scope +
+    '\nIt cannot be undone.\n\nType DELETE to confirm.');
+  if (typed === null) return;
+  if (typed.trim() !== 'DELETE') { alert('Nothing was deleted, because DELETE was not typed.'); return; }
+
+  const btn = document.getElementById('queries-delete-shown-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Deleting...'; }
+  const ids = shown.map(q => q._id);
+  const gone = new Set();
+  let failure = null;
+  try {
+    for (let i = 0; i < ids.length; i += 400) {
+      const chunk = ids.slice(i, i + 400);
+      const batch = writeBatch(db);
+      chunk.forEach(id => batch.delete(doc(db, 'customer_queries', id)));
+      await batch.commit();
+      chunk.forEach(id => gone.add(id));
+    }
+  } catch (e) {
+    failure = e;
+  }
+  allQueries = allQueries.filter(q => !gone.has(q._id));
+  const stamp = document.getElementById('queries-last-updated');
+  if (stamp) stamp.textContent = 'Deleted ' + gone.size + (gone.size === 1 ? ' message' : ' messages') + ' · ' + new Date().toLocaleTimeString('en-IN');
+  renderQueries();
+  if (failure) alert('Deleted ' + gone.size + ' of ' + n + ' messages, then stopped: ' + failure.message + '\nPress Refresh to see what is left.');
+}
+
 async function updateStatus(docId, newStatus) {
   try {
     await updateDoc(doc(db, 'all_orders', docId), { status: newStatus });
@@ -1779,6 +1839,7 @@ window.adminSetSection = setSection;
 window.adminLoadQueries = loadQueries;
 window.adminSaveResolution = saveResolution;
 window.adminDeleteQuery = deleteQuery;
+window.adminDeleteShownQueries = deleteShownQueries;
 window.adminSearchQueries = searchQueries;
 window.adminSetQueriesStatusFilter = setQueriesStatusFilter;
 window.adminClearQueriesSearch = clearQueriesSearch;
