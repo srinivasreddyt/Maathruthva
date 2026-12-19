@@ -512,19 +512,47 @@
   if(window.PRODUCT_CATALOG) applyLivePrice();
   else document.addEventListener('productCatalogReady', applyLivePrice);
   function bumpQty(d){pdpQty=Math.max(1,pdpQty+d);document.getElementById('pdp-qty').textContent=pdpQty;}
-  function addCurrent(){if(window.__outOfStock){showToast('This product is currently out of stock');return;}const key=PRODUCT_NAME+' ('+curMode+')';if(cart[key])cart[key].qty+=pdpQty;else cart[key]={productId:PRODUCT_ID,price:curPrice,qty:pdpQty,sub:PRODUCT_AGE+' · '+curMode};renderCart();showToast('Added to cart');openCart();}
+  function addCurrent(){if(window.__outOfStock){showToast('This product is currently out of stock');return;}const key=Object.keys(cart).filter(function(k){return cart[k].productId===PRODUCT_ID;})[0]||(PRODUCT_NAME+' ('+curMode+')');if(cart[key])cart[key].qty+=pdpQty;else cart[key]={productId:PRODUCT_ID,price:curPrice,qty:pdpQty,sub:PRODUCT_AGE+' · '+curMode,img:PRODUCT_IMG};renderCart();showToast('Added to cart');openCart();}
   function changeQty(k,d){if(!cart[k])return;cart[k].qty+=d;if(cart[k].qty<=0)delete cart[k];renderCart();}
   function logoutUser(){localStorage.removeItem('mtr_user');localStorage.removeItem('mtr_cart');localStorage.removeItem('mtr_addresses');location.href='index.html?action=logout';}
   function escName(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function greetHtml(name){return '<div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;"><span class="nav-greeting" style="margin-bottom:2px;">Hi, '+escName(name)+'</span><span style="font-size:11px;color:#888;">Not you? <u style="cursor:pointer;color:#5a3e28;" onclick="logoutUser()">Logout</u></span></div>';}
   function updateNavBtn(){var nav=document.getElementById('nav-actions');if(!nav)return;var mob=document.getElementById('mobile-greeting');var userStr=localStorage.getItem('mtr_user');var allCart=JSON.parse(localStorage.getItem('mtr_cart')||'[]');var count=allCart.reduce(function(s,i){return s+(i.qty||0);},0);if(userStr){try{var name=(JSON.parse(userStr).name||'User');if(window.innerWidth<=920){nav.innerHTML='<button class="cart-pill" onclick="location.href=\'cart.html\'">Cart ('+count+')</button>';if(mob){mob.style.display='flex';mob.style.alignItems='center';mob.style.gap='10px';mob.style.top=(document.querySelector('header').offsetHeight)+'px';mob.innerHTML='<span>Hi, '+escName(name)+'</span><u style="font-size:12px;color:#888;cursor:pointer;" onclick="logoutUser()">Logout</u>';}var ol=document.getElementById('mobile-my-orders-link');if(ol)ol.style.display='block';}else{nav.innerHTML=greetHtml(name)+'<button class="cart-pill" onclick="location.href=\'cart.html\'">Cart ('+count+')</button>';}}catch(e){nav.innerHTML='<button class="cart-pill" onclick="location.href=\'cart.html\'">Cart ('+count+')</button>';}}else if(count>0){nav.innerHTML='<button class="cart-pill" onclick="location.href=\'cart.html\'">Cart ('+count+')</button>';}else{nav.innerHTML='<button class="cart-pill" onclick="location.href=\'login.html\'">Login</button>';}}
-  function saveCartToStorage(){var arr=Object.keys(cart).map(function(n){return {productId:cart[n].productId||'',name:n,qty:cart[n].qty,price:cart[n].price,sub:cart[n].sub||''};});localStorage.setItem('mtr_cart',JSON.stringify(arr));var _u=JSON.parse(localStorage.getItem('mtr_user')||'null');if(_u&&_u.uid){if(window.saveCartToFirestore)window.saveCartToFirestore(arr);else window._cartPending=arr;}}
-  function renderCart(){const body=document.getElementById('drawer-body');const ks=Object.keys(cart);let c=0,t=0;ks.forEach(k=>{c+=cart[k].qty;t+=cart[k].qty*cart[k].price;});document.getElementById('cart-total').textContent='₹'+t;saveCartToStorage();updateNavBtn();if(!ks.length){body.innerHTML='<div class="cart-empty">Your cart is empty.</div>';return;}body.innerHTML=ks.map(k=>`<div class="cart-line"><div class="cart-thumb"><img src="${PRODUCT_IMG}" alt=""></div><div class="cart-line-info"><div class="nm">${k.replace(/ \(.*\)/,'')}</div><div class="mt">${cart[k].sub} · ₹${cart[k].price}</div><div class="qty"><button onclick="changeQty('${k}',-1)">−</button><span>${cart[k].qty}</span><button onclick="changeQty('${k}',1)">+</button></div></div><div style="font-weight:500;color:var(--sage-deep);">₹${cart[k].qty*cart[k].price}</div></div>`).join('');}
+  function saveCartToStorage(){var arr=Object.keys(cart).map(function(n){return {productId:cart[n].productId||'',name:n,qty:cart[n].qty,price:cart[n].price,sub:cart[n].sub||'',img:cart[n].img||''};});localStorage.setItem('mtr_cart',JSON.stringify(arr));var _u=JSON.parse(localStorage.getItem('mtr_user')||'null');if(_u&&_u.uid){if(window.saveCartToFirestore)window.saveCartToFirestore(arr);else window._cartPending=arr;}}
+  function renderCart(){const body=document.getElementById('drawer-body');const ks=Object.keys(cart);let c=0,t=0;ks.forEach(k=>{c+=cart[k].qty;t+=cart[k].qty*cart[k].price;});document.getElementById('cart-total').textContent='₹'+t;saveCartToStorage();updateNavBtn();if(!ks.length){body.innerHTML='<div class="cart-empty">Your cart is empty.</div>';return;}body.innerHTML=ks.map(k=>`<div class="cart-line"><div class="cart-thumb"><img src="${cart[k].img||PRODUCT_IMG}" alt=""></div><div class="cart-line-info"><div class="nm">${k.replace(/ \(.*\)/,'')}</div><div class="mt">${cart[k].sub} · ₹${cart[k].price}</div><div class="qty"><button onclick="changeQty('${k}',-1)">−</button><span>${cart[k].qty}</span><button onclick="changeQty('${k}',1)">+</button></div></div><div style="font-weight:500;color:var(--sage-deep);">₹${cart[k].qty*cart[k].price}</div></div>`).join('');}
   function openCart(){document.getElementById('drawer').classList.add('open');document.getElementById('overlay').classList.add('open');}
   function closeCart(){document.getElementById('drawer').classList.remove('open');document.getElementById('overlay').classList.remove('open');}
   function toggleFaq(el){el.parentElement.classList.toggle('open');const a=el.nextElementSibling;a.style.maxHeight=a.style.maxHeight?null:a.scrollHeight+'px';}
   let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800);}
-(function(){var saved=JSON.parse(localStorage.getItem('mtr_cart')||'[]');saved.forEach(function(i){if(i.name&&i.name.indexOf(PRODUCT_NAME)===0)cart[i.name]={qty:i.qty,price:i.price,sub:i.sub||(PRODUCT_AGE+' · One-time')};});updateNavBtn();})();
+(function(){
+  var FP_INFO={FP01:{name:'Natural Baby Food Mix',price:299,sub:'6+ Months',img:'assets/img/57874c05b9.webp'},FP02:{name:'Growth Mix',price:349,sub:'8+ Months',img:'assets/img/60c041d965.webp'},FP03:{name:'Daily Millet Mix',price:349,sub:'8+ Months',img:'assets/img/851de18c62.webp'}};
+  var NAME_PID={'Natural Baby Food Mix':'FP01','Natural Baby Starter Mix':'FP01','Growth Mix':'FP02','Natural Baby Growth Mix':'FP02','Daily Millet Mix':'FP03','Natural Baby Millet Mix':'FP03'};
+  // Puts every saved cart line (any product) into this page's cart, so saving the cart never drops other products.
+  window.restoreCartLines=function(items){
+    var cat=window.PRODUCT_CATALOG||{},idmap=window.PRODUCT_ID_MAP||{},changed=false;
+    (items||[]).forEach(function(i){
+      if(!i||!(i.qty>0))return;
+      var base=(i.name||'').replace(/ \(.*\)$/,'');
+      var pid=i.productId||(i.id?'FP'+String(i.id).padStart(2,'0'):'')||NAME_PID[base]||idmap[base]||'';
+      var known=FP_INFO[pid]||{},e=cat[pid];
+      var name=i.name||(e&&e.name)||known.name;
+      var price=(e&&typeof e.price==='number')?e.price:(i.price||known.price);
+      if(!name||!(price>0))return;
+      if(pid&&Object.keys(cart).some(function(k){return cart[k].productId===pid;}))return;
+      var key=/\([^)]*\)$/.test(name)?name:name+' (One-time)';
+      if(cart[key])return;
+      cart[key]={productId:pid,qty:i.qty,price:price,sub:i.sub||((known.sub?known.sub+' · ':'')+'One-time'),img:i.img||known.img||(e&&e.image)||''};
+      changed=true;
+    });
+    return changed;
+  };
+  var saved=[];try{saved=JSON.parse(localStorage.getItem('mtr_cart')||'[]');}catch(e){}
+  if(window.restoreCartLines(saved))renderCart();
+  updateNavBtn();
+  // Once the live catalog is in, bring the prices of restored lines up to date.
+  function refreshPrices(){var cat=window.PRODUCT_CATALOG||{},ch=false;Object.keys(cart).forEach(function(k){var e=cat[cart[k].productId];if(e&&typeof e.price==='number'&&cart[k].price!==e.price){cart[k].price=e.price;ch=true;}});if(ch)renderCart();}
+  if(window.PRODUCT_CATALOG)refreshPrices();else document.addEventListener('productCatalogReady',refreshPrices);
+})();
 </script>
 
 <script>
@@ -571,9 +599,9 @@ onAuthStateChanged(_auth,async(user)=>{
   try{
     const _snap=await getDoc(_ref);
     if(_snap.exists()){
-      const _fs=_snap.data().items||[];let _chg=false;
-      _fs.forEach(i=>{if(i.name&&i.name.indexOf(window.PRODUCT_NAME)===0&&!window.cart[i.name]){window.cart[i.name]={qty:i.qty,price:i.price,sub:i.sub||(window.PRODUCT_AGE+' · One-time')};_chg=true;}});
-      if(_chg){const _a=Object.keys(window.cart).map(n=>({name:n,qty:window.cart[n].qty,price:window.cart[n].price,sub:window.cart[n].sub}));localStorage.setItem('mtr_cart',JSON.stringify(_a));window.updateNavBtn();}
+      const _fs=_snap.data().items||[];
+      if(window.restoreCartLines&&window.restoreCartLines(_fs))window.renderCart();
+
     }
   }catch(e){console.error('[Cart] Fetch error:',e);}
 });
