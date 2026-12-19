@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="preload" href="assets/img/c05170bd02.webp" as="image">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Maathruthva — Products of Mother Nature | Natural Baby Food</title>
@@ -342,10 +343,12 @@
     position:fixed;inset:0;z-index:9999;
     background:var(--cream,#F7F2E7);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
-    transition:opacity .6s ease, visibility .6s ease;
+    transition:opacity .35s ease, visibility .35s ease;
   }
   #page-loader.hidden{opacity:0;visibility:hidden;pointer-events:none;}
   .loader-emblem-wrap{position:relative;width:120px;height:120px;}
+  .loader-emblem-wrap::before{content:'';position:absolute;inset:0;z-index:1;border-radius:50%;background:rgba(107,140,74,.25);animation:loaderHalo 1.8s ease-out infinite;}
+  .loader-emblem,.loader-ring,.loader-ring2,.loader-shine,.loader-emblem-wrap::before,.loader-dots span{will-change:transform;}
   .loader-emblem{
     width:120px;height:120px;border-radius:50%;
     object-fit:contain;background:#FBF8F0;
@@ -389,8 +392,12 @@
     text-transform:uppercase;color:var(--olive,#8A7A50);
   }
   @keyframes loaderPulse{
-    0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(107,140,74,.25);}
-    50%{transform:scale(1.04);box-shadow:0 0 0 14px rgba(107,140,74,0);}
+    0%,100%{transform:scale(1);}
+    50%{transform:scale(1.04);}
+  }
+  @keyframes loaderHalo{
+    0%{transform:scale(1);opacity:.5;}
+    100%{transform:scale(1.23);opacity:0;}
   }
   @keyframes loaderSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
   @keyframes loaderFade{0%,100%{opacity:.6;}50%{opacity:1;}}
@@ -831,8 +838,15 @@
     var loader = document.getElementById('page-loader');
     function hide(){ if(loader) loader.classList.add('hidden'); }
     window.hidePageLoader = hide;
-    window.addEventListener('load', hide);
-    setTimeout(hide, 1500);
+    // Hide once the page and (where there is one) the live product list are ready, so nothing jumps after the loader
+    // fades. Never keep a customer waiting more than 3 seconds, and never flash it for less than half a second.
+    var loaded = document.readyState === 'complete';
+    var data = !document.querySelector('script[src^="product-catalog.js"]') || !!window.PRODUCT_CATALOG;
+    function check(){ if(loaded && data) setTimeout(hide, Math.max(0, 500 - performance.now())); }
+    window.addEventListener('load', function(){ loaded = true; check(); });
+    document.addEventListener('productCatalogReady', function(){ data = true; check(); });
+    setTimeout(hide, 3000);
+    check();
   })();
 </script>
 
