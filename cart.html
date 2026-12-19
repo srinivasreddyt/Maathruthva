@@ -575,6 +575,8 @@ const PRODUCTS = [
 
 // Product numbers: FP01 -> 1, FP04 -> 4. The three original products are 1-3; products added from the admin panel continue the sequence.
 function pidToNum(pid){ var m = /^FP0*(\d+)$/.exec(String(pid||'')); return m ? parseInt(m[1], 10) : 0; }
+// The product number of a saved cart line: its id, else its productId, else (only old lines that never stored one) the product its name maps to.
+function cartLineNum(c){ if(c.id) return c.id; var n = pidToNum(c.productId); if(n) return n; return pidToNum(window.getProductId ? getProductId(String(c.name||'')) : ''); }
 function escH(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 
 // ── Cart state ──
@@ -592,19 +594,11 @@ if(_params.get('buynow')==='1'){
   history.replaceState({}, '', 'cart.html');
 } else {
   cart = JSON.parse(localStorage.getItem('mtr_cart') || '[]');
-  // normalise items saved by product pages: {name,qty,price} → {id,qty}
-  // productId (FP01/FP02/FP03) is the reliable key; name is a fallback covering
-  // both current and historical product names (renamed since in Firebase).
-  var nameToId = {
-    'Natural Baby Food Mix':1, 'Natural Baby Starter Mix':1,
-    'Growth Mix':2, 'Natural Baby Growth Mix':2,
-    'Daily Millet Mix':3, 'Natural Baby Millet Mix':3
-  };
+  // normalise items saved by product pages: {productId,name,qty,price} → {id,qty}. The product ID is the key; a name is only
+  // used for old lines that never stored one.
   cart = cart.map(function(c){
     if(c.id) return c;
-    if(pidToNum(c.productId)) return {id: pidToNum(c.productId), qty: c.qty||1};
-    var base = (c.name||'').replace(/ \(.*\)/,'');
-    return {id: nameToId[base]||0, qty: c.qty||1};
+    return {id: cartLineNum(c), qty: c.qty||1};
   }).filter(function(c){return c.id>0;});
 }
 
@@ -1104,7 +1098,7 @@ async function initPayment(){
         orderId: response.razorpay_order_id,
         items: serverOrder.items
           ? serverOrder.items.map(i=>({productId:i.productId,name:i.name,qty:i.qty,price:i.price}))
-          : active.map(c=>{const p=PRODUCTS.find(x=>x.id===c.id);const pid=(window.getProductId&&window.getProductId(p.name))||p.productId;return{productId:pid,name:p.name,qty:c.qty,price:p.price};}),
+          : active.map(c=>{const p=PRODUCTS.find(x=>x.id===c.id);const pid=p.productId||(window.getProductId&&window.getProductId(p.name))||'';return{productId:pid,name:p.name,qty:c.qty,price:p.price};}),
         address: addresses[selectedAddr],
         subtotal: bd.subtotal, discount: bd.discount, promoCode: bd.promoCode||'', shipping: bd.shipping, total: finalPaise/100,
         userPhone: user.phone||'', userId: user.uid||'guest', userName: user.name||'', userEmail: user.email||''
@@ -1212,16 +1206,9 @@ else document.addEventListener('productCatalogReady', applyLivePrices);
       if(_snap.exists()){
         const fbItems = _snap.data().items || [];
         if(fbItems.length){
-          var _nameToId = {
-            'Natural Baby Food Mix':1, 'Natural Baby Starter Mix':1,
-            'Growth Mix':2, 'Natural Baby Growth Mix':2,
-            'Daily Millet Mix':3, 'Natural Baby Millet Mix':3
-          };
           var _merged = fbItems.map(function(c){
             if(c.id) return c;
-            if(pidToNum(c.productId)) return {id:pidToNum(c.productId),qty:c.qty||1};
-            var base=(c.name||'').replace(/ \(.*\)/,'');
-            return {id:_nameToId[base]||0,qty:c.qty||1};
+            return {id:cartLineNum(c),qty:c.qty||1};
           }).filter(function(c){return c.id>0;});
           if(_merged.length){ cart=_merged; localStorage.setItem('mtr_cart',JSON.stringify(fbItems)); renderCart(); }
         }

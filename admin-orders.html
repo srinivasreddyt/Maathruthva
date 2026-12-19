@@ -575,7 +575,7 @@ function renderReviewsRatingTabs() {
   // Counts reflect the current product + date filters, but not the rating
   // filter itself (so switching tabs doesn't shrink the other counts).
   const scoped = allReviews.filter(r => {
-    if (reviewsProductFilter !== 'all' && productKeyOf(r.productName, r.productId) !== reviewsProductFilter) return false;
+    if (reviewsProductFilter !== 'all' && !reviewIsAbout(r, reviewsProductFilter)) return false;
     if (reviewsDateFilter && !reviewDateStr(r).startsWith(reviewsDateFilter)) return false;
     return true;
   });
@@ -909,7 +909,7 @@ function renderOrderCard(o) {
   const itemsHtml = (o.items || []).map(i => `
     <div class="item-row">
 
-      <span class="item-name">${escapeHtml(i.name)}${(() => { const pid=(window.getProductId&&window.getProductId(i.name))||i.productId||''; return pid?` <span style="font-size:.7rem;font-weight:600;color:#b5451b;background:#fff3ed;border-radius:5px;padding:2px 6px;">${escapeHtml(pid)}</span>`:''; })()}</span>
+      <span class="item-name">${escapeHtml(i.name)}${(() => { const pid=i.productId||(window.getProductId&&window.getProductId(i.name))||''; return pid?` <span style="font-size:.7rem;font-weight:600;color:#b5451b;background:#fff3ed;border-radius:5px;padding:2px 6px;">${escapeHtml(pid)}</span>`:''; })()}</span>
       <span class="item-qty">×${escapeHtml(Number(i.qty) || 0)}</span>
       <span class="item-price">₹${escapeHtml(((Number(i.price) || 0) * (Number(i.qty) || 0)).toFixed(0))}</span>
     </div>`).join('');
@@ -1202,6 +1202,7 @@ async function loadReviews() {
     const snap = await getDocs(q);
     allReviews = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
     reviewsLoaded = true;
+    try { await ensureAllOrdersFull(); } catch (e) { /* reviews are still listed, matched by name */ }
     document.getElementById('reviews-last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
     populateReviewsProductSelect();
     if (!window.PRODUCT_CATALOG) {
@@ -1218,7 +1219,7 @@ function renderReviews() {
   const grid = document.getElementById('reviews-grid');
   let filtered = reviewsDateFilter ? allReviews.filter(r => reviewDateStr(r).startsWith(reviewsDateFilter)) : allReviews;
   if (reviewsProductFilter !== 'all') {
-    filtered = filtered.filter(r => productKeyOf(r.productName, r.productId) === reviewsProductFilter);
+    filtered = filtered.filter(r => reviewIsAbout(r, reviewsProductFilter));
   }
   if (reviewsRatingFilter !== 'all') {
     filtered = filtered.filter(r => Number(r.rating) === Number(reviewsRatingFilter));
@@ -1385,7 +1386,7 @@ function renderRevenue(orders) {
 async function ensureAllOrdersFull() {
   if (allOrdersFullLoaded) return;
   const snap = await getDocs(collection(db, 'all_orders'));
-  allOrdersFull = snap.docs.map(d => d.data());
+  allOrdersFull = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
   allOrdersFullLoaded = true;
 }
 
@@ -1397,14 +1398,11 @@ async function ensureAllReviewsLoaded() {
 }
 
 // A product keeps its ID (FP01, FP02...) when it is renamed, so orders and reviews are grouped by product ID and shown
-// under the product's current name. Older records that only have a name are matched through the table below, through the
-// live catalog, and through names seen on orders that do carry an ID, so a future rename needs no change here.
-const LEGACY_PRODUCT_NAMES = {
-  'Natural Baby Food Mix': 'FP01', 'Natural Baby Starter Mix': 'FP01', 'Baby Starter Cereal': 'FP01',
-  'Growth Mix': 'FP02', 'Natural Baby Growth Mix': 'FP02', 'Baby Growth Cereal': 'FP02',
-  'Daily Millet Mix': 'FP03', 'Natural Baby Millet Mix': 'FP03', 'Baby Millet Cereal': 'FP03'
-};
+// under the product's current name. Older records that only have a name are matched through the shared table in
+// product-catalog.js (window.LEGACY_PRODUCT_NAMES), through the live catalog, and through names seen on orders that do carry
+// an ID, so a future rename needs no change here.
 let productNameLookup = {};   // any name ever used -> product ID
+let productOrderById = {};    // order document id -> order (reviews point at their order)
 let productLabelLookup = {};  // product ID -> name to show (current catalog name, else a name seen on an order)
 
 function catalogProducts() {
@@ -1414,7 +1412,11 @@ function catalogProducts() {
 
 function buildProductLookups() {
   const byName = {}, label = {};
-  Object.keys(LEGACY_PRODUCT_NAMES).forEach(n => { byName[n] = LEGACY_PRODUCT_NAMES[n]; });
+  const legacy = window.LEGACY_PRODUCT_NAMES || {};
+  Object.keys(legacy).forEach(n => { byName[n] = legacy[n]; });
+  const byId = {};
+  allOrdersFull.forEach(o => { if (o._id) byId[o._id] = o; });
+  productOrderById = byId;
   allOrdersFull.forEach(o => (o.items || []).forEach(i => {
     if (i.name && i.productId) {
       byName[i.name] = String(i.productId);
@@ -1436,6 +1438,24 @@ function productKeyOf(name, productId) {
   return hit || 'name:' + name;
 }
 
+// The products a review is about. A review belongs to an order, so use that order's product IDs; only if the order cannot be
+// found fall back to the product name written on the review (several names are joined with ", " when an order had more than
+// one product). A review of a multi-product order counts for each product in it.
+function reviewProductKeys(r) {
+  if (Array.isArray(r.productIds) && r.productIds.length) return r.productIds.map(String);
+  if (r.productId) return [String(r.productId)];
+  const o = r.orderId ? productOrderById[r.orderId] : null;
+  if (o && (o.items || []).length) {
+    const keys = Array.from(new Set(o.items.map(i => productKeyOf(i.name, i.productId)).filter(Boolean)));
+    if (keys.length) return keys;
+  }
+  const whole = productKeyOf(r.productName);
+  if (!whole || !whole.startsWith('name:')) return whole ? [whole] : [];
+  const parts = String(r.productName).split(', ').map(n => productKeyOf(n)).filter(Boolean);
+  return parts.length ? parts : [whole];
+}
+function reviewIsAbout(r, key) { return reviewProductKeys(r).includes(key); }
+
 function productLabelOf(key) {
   if (String(key).startsWith('name:')) return String(key).slice(5);
   return productLabelLookup[key] || key;
@@ -1447,7 +1467,7 @@ function productChoices(includeOrders) {
   const keys = new Set();
   catalogProducts().forEach(p => p.productId && keys.add(p.productId));
   if (includeOrders) allOrdersFull.forEach(o => (o.items || []).forEach(i => { const k = productKeyOf(i.name, i.productId); if (k) keys.add(k); }));
-  allReviews.forEach(r => { const k = productKeyOf(r.productName, r.productId); if (k) keys.add(k); });
+  allReviews.forEach(r => reviewProductKeys(r).forEach(k => keys.add(k)));
   return Array.from(keys).map(k => ({ key: k, label: productLabelOf(k) })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
@@ -1663,7 +1683,7 @@ function renderPerformance() {
   const ratingSumByMonth = {};
   const ratingCountByMonth = {};
   allReviews.forEach(r => {
-    if (productKeyOf(r.productName, r.productId) !== product) return;
+    if (!reviewIsAbout(r, product)) return;
     const ym = reviewDateStr(r).slice(0, 7);
     if (!ym) return;
     if (selectedYear !== 'all' && !ym.startsWith(selectedYear)) return;

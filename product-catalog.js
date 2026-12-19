@@ -2,13 +2,33 @@
 //   window.PRODUCT_CATALOG     -- { FP01: {productId, name, isAvailable, isStockAvailable, ...}, ... } (isAvailable=1 only)
 //   window.PRODUCT_CATALOG_ALL -- all products including unavailable
 //   window.PRODUCT_ID_MAP      -- { "Natural Baby Food Mix": "FP01", ... }
-//   window.getProductId(name)  -- returns productId string or ''
+//   window.getProductId(name)  -- productId for a name, current or an old one ('' if unknown). ONLY for old records that
+//                                 never stored a productId; everything else must key on productId.
+//   window.getProductName(id)  -- current catalog name for a productId ('' if unknown)
+//   window.LEGACY_PRODUCT_NAMES -- names the three original products have had, by productId
 //   window.PRODUCT_CATALOG_FALLBACK -- true only when the live list could not be loaded and the built-in 3 are used
 
 (function () {
   const PROJECT_ID = 'maathruthva';
   const CACHE_KEY  = 'mtr_product_catalog';
   const CACHE_TTL  = 30 * 1000; // 30 seconds
+
+  // Names the three original products have had. Orders, carts and reviews saved before product IDs were stored only have a
+  // name; this lets them be matched to a product. New products need no entry: their orders carry the productId.
+  var LEGACY = {
+    'Natural Baby Food Mix': 'FP01', 'Natural Baby Starter Mix': 'FP01', 'Baby Starter Cereal': 'FP01',
+    'Growth Mix': 'FP02', 'Natural Baby Growth Mix': 'FP02', 'Baby Growth Cereal': 'FP02',
+    'Daily Millet Mix': 'FP03', 'Natural Baby Millet Mix': 'FP03', 'Baby Millet Cereal': 'FP03'
+  };
+  var allNames = {}, namesById = {};   // filled from the live catalog (every product, hidden ones too)
+  function stripSuffix(n) { return String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); }
+  // Defined immediately (not after the catalog loads) so cart pages can read old saved lines straight away.
+  window.LEGACY_PRODUCT_NAMES = LEGACY;
+  window.getProductId = function (name) {
+    var n = String(name || '').trim(), s = stripSuffix(n);
+    return allNames[n] || LEGACY[n] || allNames[s] || LEGACY[s] || '';
+  };
+  window.getProductName = function (id) { return namesById[id] || ''; };
 
   function fsVal(v) {
     if (!v) return undefined;
@@ -42,10 +62,8 @@
     window.PRODUCT_CATALOG     = catalog;
     window.PRODUCT_CATALOG_ALL = catalogAll;
     window.PRODUCT_ID_MAP      = idMap;
-    window.getProductId = function (name) { return idMap[name] || ''; };
-    if (window.PRODUCT_NAME && !window.PRODUCT_ID) {
-      window.PRODUCT_ID = idMap[window.PRODUCT_NAME] || window.PRODUCT_ID || '';
-    }
+    allNames = {}; namesById = {};
+    catalogAll.forEach(function (e) { if (e.name) { allNames[e.name] = e.productId; namesById[e.productId] = e.name; } });
     document.dispatchEvent(new Event('productCatalogReady'));
   }
 

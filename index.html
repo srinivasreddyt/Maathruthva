@@ -663,7 +663,7 @@ function renderCartDrawer(){
     2:{name:(_cat.FP02&&_cat.FP02.name)||'Growth Mix',price:(_cat.FP02&&_cat.FP02.price)||349,icon:'[GM]'},
     3:{name:(_cat.FP03&&_cat.FP03.name)||'Daily Millet Mix',price:(_cat.FP03&&_cat.FP03.price)||349,icon:'[DM]'}
   };
-  var ICONS = {'Natural Baby Food Mix':'[NB]','Growth Mix':'[GM]','Daily Millet Mix':'[DM]'};
+  var ICONS = {FP01:'[NB]',FP02:'[GM]',FP03:'[DM]'};
   if(!items.length){
     body.innerHTML='<div class="cart-empty">Your cart is empty.<br>Add a formula to get started.</div>';
     document.getElementById('cart-total').textContent='₹0';
@@ -679,10 +679,11 @@ function renderCartDrawer(){
       icon = PRODS[item.id].icon;
       sub = '';
     } else {
-      // {name, qty, price, sub} format (from product pages)
-      name = (item.name||'').replace(/ \(.*\)/,'');
+      // {productId, name, qty, price, sub} format (from product pages): look the product up by its ID so a rename shows the current name
+      var pid = item.productId || (window.getProductId ? getProductId(item.name||'') : '');
+      name = (window.getProductName && getProductName(pid)) || (item.name||'').replace(/ \(.*\)/,'');
       price = item.price || 0;
-      icon = ICONS[name] || '🌿';
+      icon = ICONS[pid] || '🌿';
       sub = item.sub || '';
     }
     var subtotal = price * qty;

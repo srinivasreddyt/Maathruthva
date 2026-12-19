@@ -473,7 +473,7 @@
 <div class="toast" id="toast"></div>
 <script>
   var PRODUCT_NAME = "Natural Baby Food Mix";
-  var PRODUCT_ID = "FP01"; // fallback; overridden by product-catalog.js
+  var PRODUCT_ID = "FP01"; // this page's product: everything is keyed by this ID, never by the name
   function _applyProductName(){
     var _cat = window.PRODUCT_CATALOG && window.PRODUCT_CATALOG[PRODUCT_ID];
     if(_cat && _cat.name){
@@ -483,8 +483,6 @@
       var _crumb = document.getElementById('product-crumb-name');
       if(_crumb) _crumb.textContent = _cat.name;
       document.title = _cat.name + ' (6+ Months) \u2014 Maathruthva';
-    } else if(window.PRODUCT_ID_MAP && window.PRODUCT_ID_MAP[PRODUCT_NAME]){
-      PRODUCT_ID = window.PRODUCT_ID_MAP[PRODUCT_NAME];
     }
   }
   if(window.PRODUCT_CATALOG) _applyProductName();
@@ -538,17 +536,16 @@
   let tt;function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800);}
 (function(){
   var FP_INFO={FP01:{name:'Natural Baby Food Mix',price:299,sub:'6+ Months',img:'assets/img/57874c05b9.webp'},FP02:{name:'Growth Mix',price:349,sub:'8+ Months',img:'assets/img/60c041d965.webp'},FP03:{name:'Daily Millet Mix',price:349,sub:'8+ Months',img:'assets/img/851de18c62.webp'}};
-  var NAME_PID={'Natural Baby Food Mix':'FP01','Natural Baby Starter Mix':'FP01','Growth Mix':'FP02','Natural Baby Growth Mix':'FP02','Daily Millet Mix':'FP03','Natural Baby Millet Mix':'FP03'};
   // Puts every saved cart line (any product) into this page's cart, so saving the cart never drops other products.
   window.restoreCartLines=function(items){
-    var cat=window.PRODUCT_CATALOG||{},idmap=window.PRODUCT_ID_MAP||{},changed=false;
+    var cat=window.PRODUCT_CATALOG||{},changed=false;
     (items||[]).forEach(function(i){
       if(!i||!(i.qty>0))return;
       var base=(i.name||'').replace(/ \(.*\)$/,'');
-      var pid=i.productId||(i.id?'FP'+String(i.id).padStart(2,'0'):'')||NAME_PID[base]||idmap[base]||'';
+      var pid=i.productId||(i.id?'FP'+String(i.id).padStart(2,'0'):'')||(window.getProductId?getProductId(base):'')||'';
       if(window.MTR&&MTR.isHidden(pid))return;
       var known=FP_INFO[pid]||{},e=cat[pid];
-      var name=i.name||(e&&e.name)||known.name;
+      var name=(e&&e.name)||i.name||known.name;
       var price=(e&&typeof e.price==='number')?e.price:(i.price||known.price);
       if(!name||!(price>0))return;
       if(pid&&Object.keys(cart).some(function(k){return cart[k].productId===pid;}))return;
