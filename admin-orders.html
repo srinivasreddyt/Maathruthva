@@ -235,10 +235,13 @@
     .query-resolution-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#aaa;margin-bottom:8px;font-weight:500;}
     .query-resolution-input{width:100%;padding:9px 12px;border:1.5px solid #e0d8cc;border-radius:10px;font-family:'Jost',sans-serif;font-size:13px;color:#333;resize:vertical;outline:none;}
     .query-resolution-input:focus{border-color:#b5451b;}
-    .query-resolution-row{display:flex;justify-content:flex-end;margin-top:8px;}
+    .query-resolution-row{display:flex;justify-content:flex-end;gap:10px;margin-top:8px;}
     .btn-resolve{background:#b5451b;color:#fff;border:none;padding:7px 18px;border-radius:20px;font-family:'Jost',sans-serif;font-size:12px;cursor:pointer;}
     .btn-resolve:hover{background:#9a3a17;}
     .btn-resolve:disabled{background:#ccc;cursor:not-allowed;}
+    .btn-delete-query{background:#fff;color:#c0392b;border:1.5px solid #c0392b;padding:6px 16px;border-radius:20px;font-family:'Jost',sans-serif;font-size:12px;cursor:pointer;}
+    .btn-delete-query:hover{background:#c0392b;color:#fff;}
+    .btn-delete-query:disabled{background:#fff;color:#ccc;border-color:#ccc;cursor:not-allowed;}
     .query-resolution-text{font-size:13px;color:#444;background:#f4f9f4;border-radius:10px;padding:10px 14px;line-height:1.5;}
 
     /* ── Review cards ── */
@@ -510,7 +513,7 @@
 <script type="module">
 /* v3 */
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getFirestore, collection, collectionGroup, query, where, getDocs, getDoc, doc, updateDoc, orderBy, setDoc, serverTimestamp, limit } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getFirestore, collection, collectionGroup, query, where, getDocs, getDoc, doc, updateDoc, deleteDoc, orderBy, setDoc, serverTimestamp, limit } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { getAuth, setPersistence, browserSessionPersistence, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 
 const firebaseConfig = {
@@ -1110,6 +1113,7 @@ function renderQueryCard(q) {
       <div class="query-resolution-label">Resolution</div>
       <textarea class="query-resolution-input" id="resolution-${qid}" placeholder="What did you tell the customer?" rows="2">${escapeHtml(q.resolution || '')}</textarea>
       <div class="query-resolution-row">
+        <button class="btn-delete-query" id="delete-btn-${qid}" onclick="adminDeleteQuery('${qid}')">Delete</button>
         <button class="btn-resolve" id="resolve-btn-${qid}" onclick="adminSaveResolution('${qid}')">${isResolved ? 'Update' : 'Mark Resolved'}</button>
       </div>
     </div>` : '';
@@ -1666,6 +1670,24 @@ async function saveResolution(docId) {
   }
 }
 
+// Permanently removes one contact message (junk or finished). Asks first; only the admin account can do this (database rules).
+async function deleteQuery(docId) {
+  const q = allQueries.find(x => x._id === docId);
+  if (!q) return;
+  const who = q.name ? ' from ' + q.name : '';
+  if (!confirm('Delete this message' + who + '? This cannot be undone.')) return;
+  const btn = document.getElementById('delete-btn-' + docId);
+  if (btn) { btn.disabled = true; btn.textContent = 'Deleting...'; }
+  try {
+    await deleteDoc(doc(db, 'customer_queries', docId));
+    allQueries = allQueries.filter(x => x._id !== docId);
+    renderQueries();
+  } catch (e) {
+    alert('Could not delete the message: ' + e.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Delete'; }
+  }
+}
+
 async function updateStatus(docId, newStatus) {
   try {
     await updateDoc(doc(db, 'all_orders', docId), { status: newStatus });
@@ -1756,6 +1778,7 @@ window.adminClearSearch = adminClearSearch;
 window.adminSetSection = setSection;
 window.adminLoadQueries = loadQueries;
 window.adminSaveResolution = saveResolution;
+window.adminDeleteQuery = deleteQuery;
 window.adminSearchQueries = searchQueries;
 window.adminSetQueriesStatusFilter = setQueriesStatusFilter;
 window.adminClearQueriesSearch = clearQueriesSearch;
