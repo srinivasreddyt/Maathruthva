@@ -563,15 +563,10 @@ function setReviewsRatingFilter(val) {
 function populateReviewsProductSelect() {
   const select = document.getElementById('reviews-product-select');
   if (!select) return;
-  const set = new Set(allReviews.map(r => r.productName).filter(Boolean));
-  const catalog = window.PRODUCT_CATALOG_ALL || window.PRODUCT_CATALOG;
-  if (catalog) {
-    (Array.isArray(catalog) ? catalog : Object.values(catalog)).forEach(p => p.name && set.add(p.name));
-  }
-  const names = Array.from(set).sort();
+  const choices = productChoices(false);
   const prevValue = select.value;
-  select.innerHTML = '<option value="all">All Products</option>' + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-  if (names.includes(prevValue)) select.value = prevValue;
+  select.innerHTML = '<option value="all">All Products</option>' + choices.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label)}</option>`).join('');
+  if (choices.some(c => c.key === prevValue)) select.value = prevValue;
 }
 
 function renderReviewsRatingTabs() {
@@ -580,7 +575,7 @@ function renderReviewsRatingTabs() {
   // Counts reflect the current product + date filters, but not the rating
   // filter itself (so switching tabs doesn't shrink the other counts).
   const scoped = allReviews.filter(r => {
-    if (reviewsProductFilter !== 'all' && r.productName !== reviewsProductFilter) return false;
+    if (reviewsProductFilter !== 'all' && productKeyOf(r.productName, r.productId) !== reviewsProductFilter) return false;
     if (reviewsDateFilter && !reviewDateStr(r).startsWith(reviewsDateFilter)) return false;
     return true;
   });
@@ -1223,7 +1218,7 @@ function renderReviews() {
   const grid = document.getElementById('reviews-grid');
   let filtered = reviewsDateFilter ? allReviews.filter(r => reviewDateStr(r).startsWith(reviewsDateFilter)) : allReviews;
   if (reviewsProductFilter !== 'all') {
-    filtered = filtered.filter(r => r.productName === reviewsProductFilter);
+    filtered = filtered.filter(r => productKeyOf(r.productName, r.productId) === reviewsProductFilter);
   }
   if (reviewsRatingFilter !== 'all') {
     filtered = filtered.filter(r => Number(r.rating) === Number(reviewsRatingFilter));
@@ -1401,44 +1396,69 @@ async function ensureAllReviewsLoaded() {
   reviewsLoaded = true;
 }
 
-// Products get renamed over time (e.g. "Natural Baby Food Mix" -> "Natural Baby Starter Mix");
-// old orders/reviews still use the name that was current when they were placed. Group those
-// under today's catalog name instead of listing every historical name as a separate product.
-const PRODUCT_NAME_ALIASES = {
-  'Natural Baby Starter Mix': ['Natural Baby Food Mix'],
-  'Natural Baby Growth Mix': ['Growth Mix'],
-  'Natural Baby Millet Mix': ['Daily Millet Mix']
+// A product keeps its ID (FP01, FP02...) when it is renamed, so orders and reviews are grouped by product ID and shown
+// under the product's current name. Older records that only have a name are matched through the table below, through the
+// live catalog, and through names seen on orders that do carry an ID, so a future rename needs no change here.
+const LEGACY_PRODUCT_NAMES = {
+  'Natural Baby Food Mix': 'FP01', 'Natural Baby Starter Mix': 'FP01', 'Baby Starter Cereal': 'FP01',
+  'Growth Mix': 'FP02', 'Natural Baby Growth Mix': 'FP02', 'Baby Growth Cereal': 'FP02',
+  'Daily Millet Mix': 'FP03', 'Natural Baby Millet Mix': 'FP03', 'Baby Millet Cereal': 'FP03'
 };
+let productNameLookup = {};   // any name ever used -> product ID
+let productLabelLookup = {};  // product ID -> name to show (current catalog name, else a name seen on an order)
 
-function resolveCanonicalProductName(name) {
-  if (PRODUCT_NAME_ALIASES[name]) return name;
-  for (const canonical in PRODUCT_NAME_ALIASES) {
-    if (PRODUCT_NAME_ALIASES[canonical].includes(name)) return canonical;
-  }
-  return name;
+function catalogProducts() {
+  const c = window.PRODUCT_CATALOG_ALL || window.PRODUCT_CATALOG || [];
+  return Array.isArray(c) ? c : Object.values(c);
 }
 
-function productMatchesSelection(itemName, selected) {
-  if (itemName === selected) return true;
-  return (PRODUCT_NAME_ALIASES[selected] || []).includes(itemName);
+function buildProductLookups() {
+  const byName = {}, label = {};
+  Object.keys(LEGACY_PRODUCT_NAMES).forEach(n => { byName[n] = LEGACY_PRODUCT_NAMES[n]; });
+  allOrdersFull.forEach(o => (o.items || []).forEach(i => {
+    if (i.name && i.productId) {
+      byName[i.name] = String(i.productId);
+      if (!label[i.productId]) label[i.productId] = i.name;
+    }
+  }));
+  catalogProducts().forEach(p => {
+    if (p.name && p.productId) { byName[p.name] = p.productId; label[p.productId] = p.name; }
+  });
+  productNameLookup = byName;
+  productLabelLookup = label;
+}
+
+// Which product an order line or review belongs to: its ID when it has one, else the ID its name maps to, else the name itself.
+function productKeyOf(name, productId) {
+  if (productId) return String(productId);
+  if (!name) return '';
+  const hit = productNameLookup[name] || productNameLookup[String(name).replace(/\s*\([^)]*\)\s*$/, '')];
+  return hit || 'name:' + name;
+}
+
+function productLabelOf(key) {
+  if (String(key).startsWith('name:')) return String(key).slice(5);
+  return productLabelLookup[key] || key;
+}
+
+// One dropdown entry per product (catalog products, plus anything that appears in orders or reviews).
+function productChoices(includeOrders) {
+  buildProductLookups();
+  const keys = new Set();
+  catalogProducts().forEach(p => p.productId && keys.add(p.productId));
+  if (includeOrders) allOrdersFull.forEach(o => (o.items || []).forEach(i => { const k = productKeyOf(i.name, i.productId); if (k) keys.add(k); }));
+  allReviews.forEach(r => { const k = productKeyOf(r.productName, r.productId); if (k) keys.add(k); });
+  return Array.from(keys).map(k => ({ key: k, label: productLabelOf(k) })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
 function populatePerformanceProductSelect() {
   const select = document.getElementById('performance-product-select');
   if (!select) return;
-  const catalog = window.PRODUCT_CATALOG_ALL || window.PRODUCT_CATALOG;
-  const set = new Set();
-  if (catalog) {
-    (Array.isArray(catalog) ? catalog : Object.values(catalog)).forEach(p => p.name && set.add(p.name));
-  }
-  // Historical orders/reviews may use older product names — fold those into their current name
-  allOrdersFull.forEach(o => (o.items || []).forEach(i => i.name && set.add(resolveCanonicalProductName(i.name))));
-  allReviews.forEach(r => r.productName && set.add(resolveCanonicalProductName(r.productName)));
-  const names = Array.from(set).sort();
+  const choices = productChoices(true);
   const prevValue = select.value;
-  select.innerHTML = names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-  if (names.includes(prevValue)) select.value = prevValue;
-  else if (names.length) select.value = names[0];
+  select.innerHTML = choices.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label)}</option>`).join('');
+  if (choices.some(c => c.key === prevValue)) select.value = prevValue;
+  else if (choices.length) select.value = choices[0].key;
   populatePerformanceYearSelect();
 }
 
@@ -1620,6 +1640,7 @@ function renderPerformance() {
 
   const yearInput = document.getElementById('performance-year-input');
   const selectedYear = (yearInput && yearInput.value) ? yearInput.value : 'all';
+  buildProductLookups();
 
   const revenueByMonth = {};
   const unitsByMonth = {};
@@ -1631,7 +1652,7 @@ function renderPerformance() {
     if (selectedYear !== 'all' && !ym.startsWith(selectedYear)) return;
     let matched = false;
     (o.items || []).forEach(i => {
-      if (!productMatchesSelection(i.name, product)) return;
+      if (productKeyOf(i.name, i.productId) !== product) return;
       revenueByMonth[ym] = (revenueByMonth[ym] || 0) + (i.price || 0) * (i.qty || 0);
       unitsByMonth[ym] = (unitsByMonth[ym] || 0) + (i.qty || 0);
       matched = true;
@@ -1642,7 +1663,7 @@ function renderPerformance() {
   const ratingSumByMonth = {};
   const ratingCountByMonth = {};
   allReviews.forEach(r => {
-    if (!productMatchesSelection(r.productName, product)) return;
+    if (productKeyOf(r.productName, r.productId) !== product) return;
     const ym = reviewDateStr(r).slice(0, 7);
     if (!ym) return;
     if (selectedYear !== 'all' && !ym.startsWith(selectedYear)) return;
@@ -1658,13 +1679,13 @@ function renderPerformance() {
 
   if (!allMonths.length) {
     const yearNote = selectedYear !== 'all' ? ` in ${selectedYear}` : '';
-    content.innerHTML = `<div class="empty-state"><h3>No data for this product${yearNote}</h3><p>Orders and reviews for "${escapeHtml(product)}" will appear here.</p></div>`;
+    content.innerHTML = `<div class="empty-state"><h3>No data for this product${yearNote}</h3><p>Orders and reviews for "${escapeHtml(productLabelOf(product))}" will appear here.</p></div>`;
     return;
   }
 
   const html = renderMergedPerfChart(allMonths, revenueByMonth, unitsByMonth, ratingSumByMonth, ratingCountByMonth, ordersByMonth);
 
-  content.innerHTML = html || `<div class="empty-state"><h3>No data for this product yet</h3><p>Orders and reviews for "${escapeHtml(product)}" will appear here.</p></div>`;
+  content.innerHTML = html || `<div class="empty-state"><h3>No data for this product yet</h3><p>Orders and reviews for "${escapeHtml(productLabelOf(product))}" will appear here.</p></div>`;
 }
 
 async function saveResolution(docId) {
